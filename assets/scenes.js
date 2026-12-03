@@ -865,6 +865,20 @@
       { a: 'ok', b: 'bot', ev: 'одобрено ✓' },
       { a: 'bot', b: 'dash', ev: 'статусы' }
     ] },
+    'tg-sales': { src: ['client'], seq: true, nodes: [
+      { id: 'client', name: 'Клиент · заказ', role: 'trigger', x: 0.15, y: 0.28 },
+      { id: 'bot', name: 'Бот · услуга и оплата', role: 'workflow', x: 0.5, y: 0.28, mx: 0.46 },
+      { id: 'shot', name: 'Скриншот · подтверждение', role: 'webhook', x: 0.84, y: 0.28, mx: 0.82 },
+      { id: 'admin', name: 'Администратор · проверка', role: 'workflow', x: 0.84, y: 0.74, mx: 0.82 },
+      { id: 'key', name: 'Бот · ключ доступа', role: 'workflow', x: 0.5, y: 0.74, mx: 0.46 },
+      { id: 'access', name: 'Клиент · доступ', role: 'output', x: 0.15, y: 0.74 }
+    ], edges: [
+      { a: 'client', b: 'bot', ev: 'выбор услуги' },
+      { a: 'bot', b: 'shot', ev: 'после оплаты' },
+      { a: 'shot', b: 'admin', ev: 'закрытая группа' },
+      { a: 'admin', b: 'key', ev: 'подтверждено ✓' },
+      { a: 'key', b: 'access', ev: 'sendMessage' }
+    ] },
     'tg-crm': { src: ['site', 'tg', 'app'], nodes: [
       { id: 'site', name: 'Сайт', role: 'trigger', x: 0.15, y: 0.22 },
       { id: 'tg', name: 'Мини-приложение', role: 'trigger', x: 0.15, y: 0.52 },

@@ -895,7 +895,7 @@ console.log('\nкейсы и готовые автоматизации');
   let page = await open('cases.html'), st;
   await page.clock.runFor(4000);
   const grp = await page.evaluate(() => [...document.querySelectorAll('[data-sec^="cases"]')].map((g) => g.dataset.sec + ':' + g.querySelector('h2').textContent.replace(/\s+/g, ' ').trim() + ':' + [...g.querySelectorAll('.obj-grid > .obj')].map((c) => c.id).join(',')));
-  const G = ['cases:Сайты:case-resonara,case-antares,case-demo', 'cases-app:Приложения:case-istok', 'cases-auto:Автоматизация и AI:case-call-audit,case-tg-crm,case-catalog,case-agents,case-seo-report,case-studio-os'];
+  const G = ['cases:Сайты:case-resonara,case-antares,case-demo', 'cases-app:Приложения:case-istok', 'cases-auto:Автоматизация и AI:case-call-audit,case-tg-crm,case-catalog,case-agents,case-seo-report,case-studio-os,case-tg-sales'];
   if (grp.join(' | ') !== G.join(' | ')) bad.push(`кейсы, группы: ${grp.join(' | ')}`);
   const caseIds = G.map((g) => g.split(':')[2]).join(',').split(',').filter((x) => x !== 'case-demo');
   const old = await page.evaluate(() => ({ f: document.querySelectorAll('[data-filter], [data-filters], [data-cat], #case-nda').length, js: !!document.querySelector('script[src*="filter.js"]'), g3: document.querySelectorAll('[data-sec^="cases"] .obj-grid-3').length }));
@@ -2309,7 +2309,7 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
   for (const n of Object.keys(SV)) if (!/<a href="#faq" class="faq-link fr" data-faq-open>/.test(src[n + '.html']) || !/<div class="cp cp-faq-wrap" data-faq hidden>/.test(src[n + '.html']) || !/<script src="assets\/faq\.js/.test(src[n + '.html'])) bad.push(`${n}: вопросы не плашкой и панелью`);
   if (!src['bitrix24.html'].includes('<a href="apps" class="sv-go">Приложения<svg')) bad.push('bitrix24: ссылка «Приложения →»');
   if (!/<span>Услуги:<\/span><a href="sites"[^>]*>Сайты-презентации<\/a><i aria-hidden="true">·<\/i><a href="apps"[^>]*>Приложения<\/a><i aria-hidden="true">·<\/i><a href="servers"[^>]*>Серверы<\/a><i aria-hidden="true">·<\/i><a href="care"[^>]*>Сопровождение сайта<\/a><i aria-hidden="true">·<\/i><a href="bitrix24"[^>]*>Интеграции<\/a><i aria-hidden="true">·<\/i><a href="ai"[^>]*>AI-ассистенты<\/a>/.test(src['index.html'])) bad.push('подвал: строка «Услуги»');
-  const cs = src['cases.html'], CP = { resonara: 'sites', antares: 'sites', 'call-audit': 'bitrix24', 'tg-crm': 'bitrix24', agents: 'ai', catalog: 'ai', 'seo-report': 'ai', 'studio-os': 'ai' };
+  const cs = src['cases.html'], CP = { resonara: 'sites', antares: 'sites', 'call-audit': 'bitrix24', 'tg-crm': 'bitrix24', agents: 'ai', catalog: 'ai', 'seo-report': 'ai', 'studio-os': 'ai', 'tg-sales': 'automation' };
   for (const [k, v] of Object.entries(CP)) { const a = (cs.match(new RegExp(`data-case="case-${k}"[\\s\\S]*?</article>`)) || [''])[0]; if (!a.includes(`<p class="cp-svc"><a href="${v}" class="sv-go">Об&nbsp;услуге<svg`)) bad.push(`панель ${k}: «Об услуге» → ${v}`); }
   // в браузере: страница собирается, панель кейса по прямой ссылке открывается, «Об услуге» ведёт на страницу услуги
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -2797,7 +2797,7 @@ console.log('\nпанель разбора работы');
       prev: cp.querySelector('[data-cp-prev]').disabled, next: cp.querySelector('[data-cp-next]').disabled, lock: document.documentElement.classList.contains('cp-lock'), y: Math.round(scrollY),
       focus: ae === cp.querySelector('.cp-sheet') ? 'sheet' : (ae.closest('[id^="case-"]') || {}).id || ae.tagName, title: document.title, label: cp.querySelector('.cp-sheet').getAttribute('aria-labelledby') };
   });
-  const IDS = ['case-resonara', 'case-antares', 'case-istok', 'case-call-audit', 'case-tg-crm', 'case-catalog', 'case-agents', 'case-seo-report', 'case-studio-os'];
+  const IDS = ['case-resonara', 'case-antares', 'case-istok', 'case-call-audit', 'case-tg-crm', 'case-catalog', 'case-agents', 'case-seo-report', 'case-studio-os', 'case-tg-sales'];
   // 1440: открыть каждую, закрыть Esc
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
@@ -2810,8 +2810,8 @@ console.log('\nпанель разбора работы');
       // открытие — в следующем кадре; под SwiftShader кадр с шестью схемами группы на экране бывает дольше 0.9 с — ждём сам класс
       await page.click(`#${id} [data-cp-open]`); await page.waitForFunction(() => document.querySelector('[data-cp]').classList.contains('is-open'), null, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(400);
       const s = await cst(page);
-      if (!s.open || s.art !== id || s.hash !== '#' + id || s.n !== `0${i + 1}/09` || !s.lock || s.focus !== 'sheet' || s.y !== y0 || s.label !== 'cp-t-' + id.slice(5) || !/ — Работы \| Private Technology House$/.test(s.title)) bad.push(`${id}: открыта ${JSON.stringify(s)}`);
-      if (id === 'case-call-audit' || id === 'case-resonara' || id === 'case-studio-os' || id === 'case-seo-report') { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, `panel-1440-${id.slice(5)}.png`) }); }
+      if (!s.open || s.art !== id || s.hash !== '#' + id || s.n !== `${String(i + 1).padStart(2, '0')}/10` || !s.lock || s.focus !== 'sheet' || s.y !== y0 || s.label !== 'cp-t-' + id.slice(5) || !/ — Работы \| Private Technology House$/.test(s.title)) bad.push(`${id}: открыта ${JSON.stringify(s)}`);
+      if (id === 'case-call-audit' || id === 'case-resonara' || id === 'case-studio-os' || id === 'case-seo-report' || id === 'case-tg-sales') { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, `panel-1440-${id.slice(5)}.png`) }); }
       await page.keyboard.press('Escape'); await page.waitForTimeout(800);
       const c = await cst(page);
       if (c.open || c.hash !== '' || c.lock || c.focus !== id || c.y !== y0 || !/^Кейсы: /.test(c.title) || !(await page.evaluate(() => document.querySelector('[data-cp]').hidden))) bad.push(`${id}: закрыта Esc ${JSON.stringify(c)}`);
@@ -2820,13 +2820,13 @@ console.log('\nпанель разбора работы');
     await page.click('#case-resonara [data-cp-open]'); await page.waitForTimeout(700);
     let s = await cst(page); if (!s.prev || s.next) bad.push('первая: ← должна быть неактивна');
     await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await cst(page);
-    if (s.art !== 'case-antares' || s.n !== '02/09' || s.hash !== '#case-antares') bad.push('→: ' + JSON.stringify(s));
+    if (s.art !== 'case-antares' || s.n !== '02/10' || s.hash !== '#case-antares') bad.push('→: ' + JSON.stringify(s));
     await page.click('.cp-nx'); await page.waitForTimeout(200); s = await cst(page);
     if (s.art !== 'case-istok') bad.push('«Следующая работа»: ' + s.art);
-    for (let k = 0; k < 6; k++) await page.keyboard.press('ArrowRight');
+    for (let k = 0; k < 7; k++) await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200); s = await cst(page);
     const foot = await page.evaluate(() => [...document.querySelectorAll('.cp-foot > *')].map((x) => x.className).join(','));
-    if (s.art !== 'case-studio-os' || s.n !== '09/09' || !s.next || foot !== 'cp-cta') bad.push(`последняя: ${JSON.stringify(s)}, подвал ${foot}`);
+    if (s.art !== 'case-tg-sales' || s.n !== '10/10' || !s.next || foot !== 'cp-cta') bad.push(`последняя: ${JSON.stringify(s)}, подвал ${foot}`);
     let out = 0;
     for (let k = 0; k < 14; k++) { await page.keyboard.press('Tab'); if (!(await page.evaluate(() => !!document.activeElement.closest('[data-cp]')))) out++; }
     if (out) bad.push(`Tab ушёл из панели ${out} раз`);
@@ -2852,26 +2852,26 @@ console.log('\nпанель разбора работы');
     page.errs.forEach((e) => bad.push('1440: ' + e));
     await ctx.close();
   }
-  // группа по адресу (#automation): панель листает все восемь, после закрытия хеш группы на месте (TASK-works)
+  // группа по адресу (#automation): панель листает все десять, после закрытия хеш группы на месте (TASK-works)
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
     await page.goto(BASE + 'cases.html?intro=instant#automation'); await page.waitForTimeout(1500);
     await page.click('#case-call-audit [data-cp-open]'); await page.waitForTimeout(700);
     let s = await cst(page); const n0 = s.n;
-    for (let k = 0; k < 5; k++) await page.keyboard.press('ArrowRight');
+    for (let k = 0; k < 6; k++) await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200); s = await cst(page);
     const n1 = s.n, art = s.art, nx = s.next;
     await page.keyboard.press('Escape'); await page.waitForTimeout(700); s = await cst(page);
-    if (n0 !== '04/09' || n1 !== '09/09' || art !== 'case-studio-os' || !nx || s.hash !== '#automation') bad.push(`#automation: ${n0} → ${n1} ${art}, закрыта: ${s.hash}`);
+    if (n0 !== '04/10' || n1 !== '10/10' || art !== 'case-tg-sales' || !nx || s.hash !== '#automation') bad.push(`#automation: ${n0} → ${n1} ${art}, закрыта: ${s.hash}`);
     await ctx.close();
   }
   // прямая ссылка: панель — после сборки секции cases
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
-    await page.goto(BASE + 'cases.html#case-studio-os'); await page.waitForTimeout(5500);
+    await page.goto(BASE + 'cases.html#case-tg-sales'); await page.waitForTimeout(5500);
     const ev = await page.evaluate(() => __ev.join(' → ')), s = await cst(page);
-    // панель — после сборки секции своей карточки (studio-os — в группе «Автоматизация и AI»)
-    if (ev.indexOf('secdone:cases-auto') < 0 || !ev.endsWith('secdone:cases-auto → open:studio-os') && !/secdone:cases-auto → (secdone:cases → )?open:studio-os$/.test(ev) || !s.open) bad.push(`cases.html#case-studio-os: ${ev}, ${JSON.stringify(s)}`);
+    // панель — после сборки секции своей карточки (tg-sales — в группе «Автоматизация и AI»)
+    if (ev.indexOf('secdone:cases-auto') < 0 || !ev.endsWith('secdone:cases-auto → open:tg-sales') && !/secdone:cases-auto → (secdone:cases → )?open:tg-sales$/.test(ev) || !s.open) bad.push(`cases.html#case-tg-sales: ${ev}, ${JSON.stringify(s)}`);
     page.errs.forEach((e) => bad.push('прямая ссылка: ' + e));
     await ctx.close();
   }
@@ -2879,7 +2879,7 @@ console.log('\nпанель разбора работы');
   {
     const { ctx, page } = await mkp({ width: 390, height: 844 }, { ctx: { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } });
     await page.goto(BASE + 'cases.html?intro=instant'); await page.waitForTimeout(1500);
-    for (const id of ['case-resonara', 'case-call-audit', 'case-studio-os', 'case-seo-report']) {
+    for (const id of ['case-resonara', 'case-call-audit', 'case-studio-os', 'case-seo-report', 'case-tg-sales']) {
       await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center', behavior: 'instant' }), id); await page.waitForTimeout(250);
       await page.tap(`#${id} [data-cp-open]`); await page.waitForTimeout(2600);
       // SEO-кейс (TASK-seo-case.md, 1.2): телефон с сообщением — под отчётом по центру, а не поверх; подпись «Пример на тестовых данных» есть
@@ -2927,7 +2927,7 @@ console.log('\nпанель разбора работы');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
     const pg = await ctx.newPage(); await pg.goto(BASE + 'cases.html');
     const r = await pg.evaluate(() => ({ arts: [...document.querySelectorAll('.cp-art')].filter((a) => a.getBoundingClientRect().height > 100).length, bar: getComputedStyle(document.querySelector('.cp-bar')).display, scrim: getComputedStyle(document.querySelector('.cp-scrim')).display, pos: getComputedStyle(document.querySelector('.cp')).position }));
-    if (r.arts !== 8 || r.bar !== 'none' || r.scrim !== 'none' || r.pos !== 'static') bad.push('без JS: ' + JSON.stringify(r));
+    if (r.arts !== 9 || r.bar !== 'none' || r.scrim !== 'none' || r.pos !== 'static') bad.push('без JS: ' + JSON.stringify(r));
     await ctx.close();
   }
   // Метрика: case_open только после «Принять»
