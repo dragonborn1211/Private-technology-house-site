@@ -1339,3 +1339,11 @@ html.ck-open .menu-in{padding-bottom:180px}
 .hero-project.cm-up .cm-pop{top:auto;bottom:calc(100% + 10px)}
 .hero-project-fallback{display:none!important}
 .sv-price-example{margin:0;font-size:15px;line-height:1.5;color:#9DB0BC}
+
+.sv-switch-row{display:flex;justify-content:flex-end;padding-top:clamp(56px,8vh,88px)}
+.sv-switch{display:inline-flex;gap:4px;padding:4px;border:1px solid rgba(188,211,222,.26);border-radius:999px;background:#101b25}
+.sv-switch button{min-height:44px;padding:0 clamp(12px,2vw,24px);border:1px solid transparent;border-radius:999px;background:transparent;color:#BCD3DE;font:600 14px Manrope,'Manrope fb',sans-serif;cursor:pointer;transition:background-color .2s,color .2s}
+.sv-switch button:hover{background-color:#203444;color:#EEF3F6}
+.sv-switch button[aria-pressed="true"]{border-color:rgba(238,243,246,.55);background:linear-gradient(115deg,#9FE5D1,#8ED8F8 55%,#B7A6F2);color:#0A121A}
+.sv-switch button:focus-visible{outline:2px solid #8ED8F8;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.sv-switch button{transition:none}}

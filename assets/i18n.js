@@ -420,6 +420,7 @@
     'Главная': 'Home',
     'Что мы строим': 'What we build',
     'и держим.': 'and keep alive.',
+    'Формат услуг': 'Service options',
     'Разово': 'One-off',
     'проект': 'project',
     'Ежемесячно': 'Monthly',
