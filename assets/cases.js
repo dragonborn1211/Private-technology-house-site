@@ -178,7 +178,13 @@
   // панель — когда собрана секция этой карточки; «сразу» и reduced motion собирают её до этого модуля — тогда сразу
   var h0 = location.hash.slice(1), card0 = /^case-/.test(h0) && document.getElementById(h0), sec = card0 && card0.closest('[data-sec]');
   if (card0 && art(h0)) {
-    var done = false, go0 = function () { if (done) return; done = true; if (location.hash.slice(1) === h0) open(h0, false); };
+    var done = false, go0 = function () {
+      if (done) return;
+      done = true;
+      if (location.hash.slice(1) !== h0) return;
+      open(h0, false);
+      if (window.PTScroll && window.PTScroll.arrive) window.PTScroll.arrive(art(h0).querySelector('.cp-win'));
+    };
     if (sec && sec.classList.contains('s-done')) setTimeout(go0, rm ? 0 : 250);
     else {
       window.addEventListener('pt:secdone', function (e) { if (e.detail === sec) setTimeout(go0, rm ? 0 : 250); });

@@ -802,9 +802,12 @@
       // Переход по якорю с другой страницы (services.html#apps): секции выше цели сразу готовы — как уже прокрученные, —
       // страница стоит у цели (с учётом scroll-margin-top), и цель собирается первой. Раньше сначала собирался
       // частично видимый блок выше, и цель была готова только через 5–6 с. false — якоря нет или он в первом экране.
+      function anchorTarget() {
+        try { return document.getElementById(decodeURIComponent(location.hash.slice(1))); }
+        catch (e) { return null; }
+      }
       function jumpStart() {
-        var el = null, to = null;
-        try { el = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null; } catch (e) { el = null; }
+        var el = anchorTarget(), to = null;
         if (!el) return false;
         for (var k = 1; k < secs.length && !to; k++) if (secs[k].el.contains(el)) to = secs[k];
         if (!to) return false;
@@ -1778,6 +1781,7 @@
         else {
           seed(); start();
           requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('pt-instant'); }); });
+          if (window.PTScroll && window.PTScroll.arrive) window.PTScroll.arrive(anchorTarget());
         }
         setProg(); typeLabel('✓ ready'); pultShown = true; pultMini(true); root.classList.add('pt-booted');
       } else {

@@ -49,29 +49,41 @@
   // ---------- отклик на цели якоря ----------
   // рамка: сама цель, её ближайший предок с рамкой или первый такой потомок. Линии-разделители (data-fr-line) — не
   // рамки. Нет рамки (секция, строка группы) — вспыхивает заголовок
-  var ARR = '.obj, .sv-mod, .sv-path, .fr:not([data-fr-line])', HEAD = 'h1, h2, .gh-w, .sv-t, .obj-h, .sv-ph';
-  var waitEl = null, waitT = 0;
-  function flash(t, cls) { t.classList.remove(cls); void t.offsetWidth; t.classList.add(cls); setTimeout(function () { t.classList.remove(cls); }, 1150); }
+  var ARR = '.obj, .sv-mod, .sv-path, .cp-win, .fr:not([data-fr-line])', HEAD = 'h1, h2, .gh-w, .sv-t, .obj-h, .sv-ph';
+  var waitEl = null, waitT = 0, flashT = 0, flashTimers = new WeakMap();
+  function flash(t, cls) {
+    clearTimeout(flashTimers.get(t));
+    t.classList.remove(cls);
+    void t.offsetWidth;
+    t.classList.add(cls);
+    flashTimers.set(t, setTimeout(function () { t.classList.remove(cls); }, 1750));
+  }
+  function showArrival(el) {
+    clearTimeout(flashT);
+    flashT = setTimeout(function () {
+      if (!el.getClientRects().length) return;
+      var t = el.matches(ARR) ? el : el.closest(ARR);
+      if (t && !el.matches('[data-sec]')) { flash(t, 'pt-arrive'); return; }
+      var h = el.matches(HEAD) ? el : el.querySelector('.gh-w') || el.querySelector(HEAD);
+      if (h) { flash(h, 'pt-arrive-x'); return; }
+      t = el.querySelector(ARR);
+      if (t) flash(t, 'pt-arrive');
+    }, 650);
+  }
   function arrive(el) {
-    if (rm || !el || !el.closest) return;
-    // пустой якорь-метка (<span id="apps">) — его секция
+    if (rm || !el || !el.closest || el.querySelector('[data-cp-open]') && /^case-/.test(el.id)) return;
     if (!el.children.length && !el.textContent.trim()) el = el.closest('[data-sec]') || el;
     var sec = el.closest('[data-sec]');
-    waitEl = null; clearTimeout(waitT);
+    waitEl = null; clearTimeout(waitT); clearTimeout(flashT);
     if (sec && !sec.classList.contains('s-done')) { waitEl = el; waitT = setTimeout(function () { waitEl = null; }, 8000); return; }
-    var t = el.matches(ARR) ? el : el.closest(ARR);
-    if (t && !el.matches('[data-sec]')) { flash(t, 'pt-arrive'); return; }
-    var h = el.matches(HEAD) ? el : el.querySelector('.gh-w') || el.querySelector(HEAD);
-    if (h) { flash(h, 'pt-arrive-x'); return; }
-    t = el.querySelector(ARR);
-    if (t) flash(t, 'pt-arrive');
+    showArrival(el);
   }
   // секция цели собралась — отклик чуть позже: настоящий текст и рамки как раз проявляются
   window.addEventListener('pt:secdone', function (e) {
     var el = waitEl;
     if (!el || !e.detail || !e.detail.contains(el)) return;
     waitEl = null; clearTimeout(waitT);
-    setTimeout(function () { arrive(el); }, 300);
+    showArrival(el);
   });
 
   function step(now) {
