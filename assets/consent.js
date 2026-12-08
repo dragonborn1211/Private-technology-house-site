@@ -6,7 +6,7 @@
 // после первого экрана и в простое браузера: вебвизор не пишет самую тяжёлую часть анимации, кадры вступления не отнимаются.
 // Цели — только при загруженной Метрике: tg (ссылка в Telegram), max (Max), wa (WhatsApp), phone (звонок), filter (кнопка фильтра), replay (↻),
 // lang_en (переход на EN). И две сводные (просьба владельца: видеть, сколько нажали на каждую кнопку, какой формат и сколько
-// по итогу обращений): cta — любая кнопка и ссылка сайта, lead — любое обращение (Telegram, WhatsApp, MAX, звонок). Их параметры
+// по итогу переходов): cta — любая кнопка и ссылка сайта, lead — клик по каналу связи, без подтверждения отправки обращения. Их параметры
 // — деревом для отчёта «Параметры визитов»: cta — «Нажатия» → формат → кнопка → «блок · страница»; lead — «Обращения» → канал →
 // формат → «кнопка · страница». Формат — разово / подписка / после запуска / кейс / общий: по блоку или модулю, где кнопка, а у
 // ссылки на другую страницу — по её адресу. В Метрике цели cta и lead заводятся «JavaScript-событием» с этими идентификаторами.
@@ -97,7 +97,7 @@
   function goal(id, params) { if (!ymOn) return; if (window.ym) window.ym(YM_ID, 'reachGoal', id, params); else pend.push([id, params]); }
   // формат услуги — по модулю / блоку (страница услуг, «Как работаем», главная) или по адресу ссылки
   var FMT = { sites: 'разово', apps: 'разово', servers: 'разово', projects: 'разово', 'p-sites': 'разово', 'p-servers': 'разово',
-    care: 'подписка', automation: 'подписка', ai: 'подписка', subscription: 'подписка', subs: 'подписка', 'sub-how': 'подписка', 'p-care': 'подписка', 'p-automation': 'подписка', templates: 'подписка',
+    care: 'подписка', automation: 'подписка', integrations: 'подписка', ai: 'подписка', subscription: 'подписка', subs: 'подписка', 'sub-how': 'подписка', 'p-care': 'подписка', 'p-automation': 'подписка', templates: 'подписка',
     after: 'после запуска', objects: 'кейс', cases: 'кейс', 'cases-auto': 'кейс', works: 'кейс' };
   function fmtOf(el, href) {
     for (var n = el; n && n !== document.body; n = n.parentElement) {
@@ -110,7 +110,7 @@
     if (/automations?(\.html)?([#?]|$)/.test(href || '')) return 'подписка';
     if (/cases(\.html)?([#?]|$)/.test(href || '')) return 'кейс';
     // страницы услуг (TASK-seo-2): ссылка на них или кнопка на них самих — формат направления
-    var sp = /(?:^|\/)(sites|apps|servers|care|bitrix24|ai)(?:\.html)?([#?]|$)/.exec(href || '') || /\/(sites|apps|servers|care|bitrix24|ai)(?:\.html)?$/.exec(location.pathname);
+    var sp = /(?:^|\/)(sites|apps|servers|care|bitrix24|ai)(?:\.html)?([#?]|$)/.exec(href || '') || /\/(sites|apps|servers|care|automation|automations|bitrix24|ai)(?:\.html)?$/.exec(location.pathname);
     if (sp) return /^(sites|apps|servers)$/.test(sp[1]) ? 'разово' : 'подписка';
     return 'общий';
   }

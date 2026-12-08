@@ -2274,12 +2274,12 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     'cases.html': ['Кейсы: AI-разбор звонков, интеграции Битрикс24 и сайты-презентации — Private Technology House', 'Что было, что сделали и как это устроено'],
     'automations.html': ['Автоматизация бизнеса: готовые сценарии для Битрикс24, Telegram, Wildberries, Ozon и Авито', 'Заявки с сайта в Битрикс24, задачи голосом'],
     'process.html': ['Как мы работаем: этапы разработки сайта, приложения и автоматизации — Private Technology House', 'Созвон и смета, концепция, прототип'],
-    'sites.html': ['Сайт-презентация для бренда, ЖК и коттеджного посёлка — от 120 000 ₽ | Private Technology House', 'Сайт-презентация со своим визуальным стилем'],
+    'sites.html': ['Сайты-презентации для бизнеса — от 120 000 ₽ | Private Technology House', 'Сайт-презентация со своим визуальным стилем'],
     'bitrix24.html': ['Интеграция с Битрикс24: заявки с сайта, Telegram, задачи и звонки | Private Technology House', 'Заявки с сайта и из Telegram — сразу в Битрикс24'],
-    'ai.html': ['AI-ассистенты для бизнеса: база знаний, разбор звонков, ответы клиентам | Private Technology House', 'AI-помощник для каждого отдела'],
+    'ai.html': ['Внедрение ИИ для бизнеса: помощники и разбор звонков | Private Technology House', 'AI-помощник для каждого отдела'],
     'apps.html': ['Разработка приложений для Android, iOS и Telegram Mini App — от 150 000 ₽ | Private Technology House', 'Мобильное приложение для Android и iOS'],
     'servers.html': ['Настройка серверов, установка n8n и LibreChat под ключ — от 5 000 ₽ | Private Technology House', 'Сервер под ключ: Docker'],
-    'care.html': ['Сопровождение сайта: хостинг, бэкапы, мониторинг и правки — от 10 000 ₽ в месяц | Private Technology House', 'Сайт на нашем хостинге'] };
+    'care.html': ['Техническая поддержка сайта — от 10 000 ₽ в месяц | Private Technology House', 'Сайт на нашем хостинге'] };
   for (const [f, [t, d]] of Object.entries(TD)) {
     const h = src[f], tt = one((h.match(/<title>([^<]*)<\/title>/) || [])[1] || ''), dd = one((h.match(/<meta name="description" content="([^"]*)"/) || [])[1] || '');
     const ot = one((h.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || ''), od = one((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
