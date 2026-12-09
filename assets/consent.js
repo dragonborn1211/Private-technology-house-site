@@ -94,7 +94,15 @@
   }
   // цель до кода счётчика (он ставится в простое) — в очередь, после init; до «Принять» — никуда
   var pend = [];
-  function goal(id, params) { if (!ymOn) return; if (window.ym) window.ym(YM_ID, 'reachGoal', id, params); else pend.push([id, params]); }
+  function goal(id, params) {
+    if (!ymOn) return;
+    params = params || {};
+    params.context = params.context || {};
+    params.context.page = PAGE_PATH;
+    params.context.language = de.lang === 'en' ? 'en' : 'ru';
+    if (window.ym) window.ym(YM_ID, 'reachGoal', id, params);
+    else pend.push([id, params]);
+  }
   // формат услуги — по модулю / блоку (страница услуг, «Как работаем», главная) или по адресу ссылки
   var FMT = { sites: 'разово', apps: 'разово', servers: 'разово', projects: 'разово', 'p-sites': 'разово', 'p-servers': 'разово',
     care: 'подписка', automation: 'подписка', integrations: 'подписка', ai: 'подписка', subscription: 'подписка', subs: 'подписка', 'sub-how': 'подписка', 'p-care': 'подписка', 'p-automation': 'подписка', templates: 'подписка',
@@ -114,6 +122,9 @@
     if (sp) return /^(sites|apps|servers)$/.test(sp[1]) ? 'разово' : 'подписка';
     return 'общий';
   }
+  // Точный путь без параметров. Старые поля отчётов сохраняются.
+  var PAGE_PATH = location.pathname.replace(/(?:index)?\.html$/, '') || '/';
+  var SERVICE = /^(sites|apps|servers|care|automation|automations|bitrix24|ai)$/.test(PAGE) ? PAGE : '';
   function nameOf(el) {
     // карточка-ссылка — по её заголовку (иначе в имя попадали подписи рисунка и описание)
     var h = el.querySelector && el.querySelector('h2, h3, h4, .obj-h, .svc-h');
@@ -125,8 +136,13 @@
     var href = el.getAttribute('href') || '', btn = nameOf(el), fmt = fmtOf(el, href), ch = /^tel:/.test(href) ? 'звонок' : /^mailto:/.test(href) ? 'почта' : /max\.ru/.test(href) ? 'MAX' : /wa\.me/.test(href) ? 'WhatsApp' : /t\.me\//.test(href) ? 'Telegram' : '';
     var p1 = {}, p2 = {}, p3 = {};
     p3[btn] = place + ' · ' + PAGE; p2[fmt] = p3; p1['Нажатия'] = p2;
+    var serviceBlock = el.closest('#sites, #apps, #servers, #care, #automation, #integrations, #ai');
+    var service = serviceBlock ? serviceBlock.id : SERVICE;
+    var context = { service: service, format: fmt, block: place };
+    p1.context = context;
     goal('cta', p1);
-    if (ch) { var q1 = {}, q2 = {}, q3 = {}; q3[fmt] = btn + ' · ' + PAGE; q2[ch] = q3; q1['Обращения'] = q2; goal('lead', q1); }
+    if (ch) { var q1 = {}, q2 = {}, q3 = {}; q3[fmt] = btn + ' · ' + PAGE; q2[ch] = q3; q1['Обращения'] = q2; q1.context = context; goal('lead', q1); }
+    return context;
   }
 
   document.addEventListener('click', function (e) {
@@ -136,17 +152,18 @@
     if (!ymOn) return;
     // любая кнопка и ссылка — цель cta, обращение — ещё и lead (track)
     var el = t.closest('a[href], button, summary, [role="button"]');
-    if (el) { var s0 = el.closest('[data-sec]'); track(el, s0 ? s0.getAttribute('data-sec') : el.closest('[data-topbar]') ? 'topbar' : el.closest('[data-menu]') ? 'menu' : el.closest('[data-pult]') ? 'пульт' : el.closest('.ck') ? 'cookie' : PAGE); }
+    var context;
+    if (el) { var s0 = el.closest('[data-sec]'); context = track(el, s0 ? s0.getAttribute('data-sec') : el.closest('[data-topbar]') ? 'topbar' : el.closest('[data-menu]') ? 'menu' : el.closest('[data-pult]') ? 'пульт' : el.closest('.ck') ? 'cookie' : PAGE); }
     // обращения: Telegram, Max, WhatsApp, звонок, почта; place — секция / липкая шапка / меню
     var a = t.closest('a[href*="t.me/dragonborne0"], a[href*="max.ru/"], a[href*="wa.me/"], a[href^="tel:"], a[href^="mailto:"]');
     if (a) {
       var sec = a.closest('[data-sec]'), place = sec ? sec.getAttribute('data-sec') : a.closest('[data-topbar]') ? 'topbar' : a.closest('[data-menu]') ? 'menu' : PAGE;
       var href = a.getAttribute('href');
-      if (/^tel:/.test(href)) goal('phone', { place: place });
-      else if (/^mailto:/.test(href)) goal('mail', { place: place });
-      else if (/max\.ru/.test(href)) goal('max', { place: place });
-      else if (/wa\.me/.test(href)) goal('wa', { place: place });
-      else goal('tg', { place: place, text: a.getAttribute('data-tg') || a.textContent.replace(/\s+/g, ' ').trim() });
+      if (/^tel:/.test(href)) goal('phone', { place: place, context: context });
+      else if (/^mailto:/.test(href)) goal('mail', { place: place, context: context });
+      else if (/max\.ru/.test(href)) goal('max', { place: place, context: context });
+      else if (/wa\.me/.test(href)) goal('wa', { place: place, context: context });
+      else goal('tg', { place: place, context: context, text: a.getAttribute('data-tg') || a.textContent.replace(/\s+/g, ' ').trim() });
       return;
     }
     var f = t.closest('[data-filter]');
