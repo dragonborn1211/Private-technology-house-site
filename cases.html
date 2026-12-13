@@ -158,7 +158,7 @@
 <div class="cp-sheet" role="dialog" aria-modal="true" aria-labelledby="cp-t-call-audit" tabindex="-1">
 <div class="cp-bar">
 <span class="cp-handle" aria-hidden="true"></span>
-<span class="cp-count mono" aria-live="polite"><b data-cp-n>03</b><i>/</i><span data-cp-total>10</span></span>
+<span class="cp-count mono" aria-live="polite"><b data-cp-n>03</b><i>/</i><span data-cp-total>11</span></span>
 <div class="cp-nav">
 <button type="button" class="cp-ib" data-cp-prev aria-label="Предыдущая работа"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="M10.5 6.5 5 12l5.5 5.5"/></svg></button>
 <button type="button" class="cp-ib" data-cp-next aria-label="Следующая работа"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M13.5 6.5 19 12l-5.5 5.5"/></svg></button>
@@ -410,6 +410,35 @@
 <section class="cp-st"><h3 class="cp-lab mono">Как увидеть результат</h3><p>Путь заказа проверяется по двум признакам: он появился в CRM, а менеджер получил уведомление в Telegram.</p></section>
 </article>
 
+<article class="cp-art" data-case="case-vps-recovery" style="--tc: #B7A6F2" aria-labelledby="cp-t-vps-recovery">
+<p class="cp-k mono">Серверы · Аварийное восстановление</p>
+<h2 class="cp-h" id="cp-t-vps-recovery">Восстановили четыре VPS после аварии Beget</h2>
+<p class="cp-lead">Вернули внутреннюю CRM, приложение с каталогом, AI-сервисы и сайт в разработке. Проверили весь путь заявки: от отправки до уведомления сотрудника.</p>
+<div class="cp-win flow-win" role="img" aria-label="Схема восстановления: авария у провайдера → развёртывание новых окружений и приложений → проверка сервисов."><canvas data-flow="vps-recovery" aria-hidden="true"></canvas><span class="win-tag" style="--tc: #B7A6F2">Как&nbsp;устроено</span></div>
+<div class="cp-story">
+<section class="cp-st"><h3 class="cp-lab mono">Было</h3><p>Утром 2 ноября 2026 года мы обнаружили, что после ночного инцидента у Beget одновременно перестали работать сайты, клиентское приложение, внутренние системы, боты и автоматизации. Под сбой попали четыре VPS и виртуальный хостинг.</p></section>
+<section class="cp-st is-now"><h3 class="cp-lab mono">Сделали</h3><p>Исходный код проектов сохранился в Git. Переменные окружения, ключи и токены хранились отдельно от репозиториев, поэтому подключения в новых окружениях пришлось восстанавливать вручную. Когда провайдер предоставил резервные копии VPS, перенос уже был завершён.</p></section>
+</div>
+<section class="cp-sec">
+<h3 class="cp-lab mono">Как восстанавливали VPS</h3>
+<ol class="cp-list">
+<li>Первой подняли внутреннюю CRM и соседнюю рабочую систему, чтобы сотрудники снова могли ими пользоваться. После запуска проверили их работоспособность.</li>
+<li>Затем восстановили каталог и приложение. Базу приложения восстановили из базы мини-приложения, которая сохранилась на хостинге. Для каталога заново подключили таблицы, восстановили доступ сервисных аккаунтов и повторно загрузили данные. Проверили отображение товаров и фотографий.</li>
+<li>Через каталог и приложение отправили тестовые заявки. Убедились, что заявки появляются в Битрикс24, а восстановленные боты уведомляют сотрудников в Telegram.</li>
+<li>На третьем VPS развернули AI-сервисы и автоматизации, восстановили подключения и прогнали рабочие сценарии. Последним вернули сайт в разработке, восстановив недостающую настройку окружения.</li>
+</ol>
+</section>
+<section class="cp-sec">
+<h3 class="cp-lab mono">Работы на хостинге</h3>
+<p>Мини-приложение заработало после восстановления хостинга. Основной сайт вернулся позже, после чего мы проверили поступление заявок. На тестовой версии исправили ошибку сервера и восстановили синхронизацию с Git.</p>
+</section>
+<section class="cp-sec">
+<h3 class="cp-lab mono">Результат</h3>
+<p>Перенос и запуск четырёх VPS заняли примерно неделю-полторы после того, как мы начали перенос. Внутренние системы, каталог и приложение вернулись в работу. Часть автоматизаций всё ещё требует доработки.</p>
+</section>
+<p class="cp-cta"><a href="servers" class="btn btn-p"><span>О серверных работах&nbsp;→</span></a></p>
+</article>
+
 <article class="cp-art" data-case="case-istok" style="--tc: #8ED8F8" aria-labelledby="cp-t-istok">
 <p class="cp-k mono">Android · Восстановление приложения</p><h2 class="cp-h" id="cp-t-istok">«Исток» — восстановили приложение, которое осталось на одном телефоне</h2>
 <p class="cp-lead">Вернули каталог с фотографиями и описаниями. Теперь им можно пользоваться без интернета.</p>
@@ -533,6 +562,24 @@
 </span>
 </article>
 </template>
+</div>
+</section>
+
+<section data-sec="cases-servers" class="sec" style="position: relative; padding: clamp(72px, 10vh, 120px) 0 0">
+<div class="wrap">
+<div class="blk" data-blk style="margin-bottom: 40px">
+<h2 class="h2">Серверные работы</h2>
+</div>
+<div class="blk obj-grid obj-grid-3" data-blk>
+<article class="glass fr obj" id="case-vps-recovery">
+<span class="flow-win fr" role="img" aria-label="Схема восстановления: авария у провайдера → развёртывание новых окружений и приложений → проверка сервисов."><canvas data-flow="vps-recovery" aria-hidden="true"></canvas><span class="win-tag" data-pt-skip style="--tc: #B7A6F2">Серверы · Аварийное восстановление</span></span>
+<span class="obj-tx">
+<a href="#case-vps-recovery" class="card-link obj-h" data-cp-open>Восстановили четыре VPS после аварии Beget</a>
+<span class="obj-d">Подняли четыре VPS после сбоя у провайдера, восстановили базу приложения и проверили доставку заявок в CRM и Telegram.</span>
+<span class="obj-more" aria-hidden="true">Как&nbsp;устроено<svg viewBox="0 0 24 24"><path d="M4 12h15"/><path d="M14 6.5 19.5 12 14 17.5"/></svg></span>
+</span>
+</article>
+</div>
 </div>
 </section>
 
@@ -678,10 +725,10 @@
 <div class="lang-beam" data-lang-beam aria-hidden="true"></div>
 <div class="scan-beam" data-scan-beam aria-hidden="true"></div>
 </div>
-<script src="assets/i18n.js?v=3313f257"></script>
+<script src="assets/i18n.js?v=6ccb52d4"></script>
 <script src="assets/scroll.js?v=6423e512"></script>
 <script src="assets/nav.js?v=ac26875d"></script>
-<script src="assets/scenes.js?v=4dcbf5ac"></script>
+<script src="assets/scenes.js?v=a29cbd7d"></script>
 <script src="assets/engine.js?v=c9b897ae" onerror="document.getElementById('pt-site').classList.remove('pt-boot')"></script>
 <script src="assets/cases.js?v=e0721fbe"></script>
 <script src="assets/consent.js?v=59f2f0b7"></script>

@@ -865,6 +865,13 @@
       { a: 'ok', b: 'bot', ev: 'одобрено ✓' },
       { a: 'bot', b: 'dash', ev: 'статусы' }
     ] },
+    'vps-recovery': { src: ['outage'], seq: true, nodes: [
+      { id: 'outage', name: 'Авария', role: 'trigger', x: 0.17, y: 0.43 },
+      { id: 'restore', name: 'Восстановление', role: 'workflow', x: 0.5, y: 0.55 },
+      { id: 'verify', name: 'Проверка', role: 'output', x: 0.83, y: 0.67 }
+    ], edges: [
+      { a: 'outage', b: 'restore' }, { a: 'restore', b: 'verify' }
+    ] },
     'tg-sales': { src: ['client'], seq: true, nodes: [
       { id: 'client', name: 'Клиент · заказ', role: 'trigger', x: 0.15, y: 0.28 },
       { id: 'bot', name: 'Бот · услуга и оплата', role: 'workflow', x: 0.5, y: 0.28, mx: 0.46 },
