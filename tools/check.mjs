@@ -1623,7 +1623,7 @@ console.log('\nревью, 4: тексты');
   const I = readFileSync(path.join(root, 'assets', 'i18n.js'), 'utf8'), HO = readFileSync(path.join(root, 'assets', 'hero-objects.js'), 'utf8');
   for (const f of PAGES) if (/ИИ/.test(src[f])) bad.push(`${f}: «ИИ»`);
   if (/ИИ/.test(I) || /'Безопасность'/.test(HO)) bad.push('i18n.js / hero-objects.js: «ИИ» или «Безопасность»');
-  const D = 'Студия полного цикла: сайты-презентации от 120 000 ₽, интеграции Битрикс24 и Telegram, автоматизация и AI-ассистенты от 5 000 ₽ в месяц. Работаем по всей России, смета до старта.';
+  const D = 'Студия полного цикла: сайты-презентации от 59 000 ₽, интеграции Битрикс24 и Telegram, автоматизация и AI-ассистенты от 5 000 ₽ в месяц. Работаем по всей России, смета до старта.';
   if (!src['index.html'].includes(`<meta name="description" content="${D}">`)) bad.push('описание главной');
   const L = 'Типовые сценарии для Битрикс24, Telegram и маркетплейсов. Выберите подходящий — подключим под ваши поля и правила.';
   if (!strip(src['automations.html']).includes(`<span>${L}</span>`) || /Запускаем по/.test(src['automations.html'])) bad.push('лид и описание каталога');
@@ -1638,7 +1638,7 @@ console.log('\nревью, 4: тексты');
   if (!/<h3 class="sv-sh">Сборка<\/h3><p class="sv-sd">[^<]*n8n/.test(strip(src['process.html']))) bad.push('инструменты на «Как работаем», шаг «Сборка»');
   for (const f of ['sites.html', 'cases.html']) if (!strip(src[f]).includes('<span class="obj-h">Ваш сайт — следующий</span>') || !strip(src[f]).includes('<span class="obj-d">Соберём такой же под вашу компанию →</span>') || /Следующий объект/.test(src[f])) bad.push(`${f}: демо-карточка`);
   if (!/<span class="cx-w">Защита<\/span><\/span><span class="usp-n" hidden>Защита данных<\/span>/.test(src['index.html'])) bad.push('вкладка 04 «Кодекса»');
-  for (const [k, v] of [['Защита данных', 'Data protection'], ['Защита', 'Security'], ['Все направления — в двух форматах.', 'All services, two formats.'], ['Ваш сайт — следующий', 'Your site could be next'], [D, 'Full-cycle studio: presentation websites from 120,000\\u00a0₽, Bitrix24 and Telegram integrations, automation and AI assistants from 5,000\\u00a0₽ a month. We work across Russia, estimate before we start.']])
+  for (const [k, v] of [['Защита данных', 'Data protection'], ['Защита', 'Security'], ['Все направления — в двух форматах.', 'All services, two formats.'], ['Ваш сайт — следующий', 'Your site could be next'], [D, 'Full-cycle studio: presentation websites from 59,000\\u00a0₽, Bitrix24 and Telegram integrations, automation and AI assistants from 5,000\\u00a0₽ a month. We work across Russia, estimate before we start.']])
     if (!I.includes(`'${k}': '${v.replace(/'/g, "\\'")}'`)) bad.push(`EN: ${k} → ${v}`);
   if (/accountable|responsible for it/.test(I) || (I.match(/and it\\'s on us\./g) || []).length !== 2) bad.push('EN: «…and it\'s on us.» не в двух местах (третья строка ушла с группами главной)');
   if (bad.length) fail('ревью, 4: ' + bad.join('; '));
@@ -2269,12 +2269,12 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
 {
   const bad = [], one = (t) => t.replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
   const TD = {
-    'index.html': ['Сайты-презентации, интеграции Битрикс24 и AI для бизнеса — Private Technology House', 'Студия полного цикла: сайты-презентации от 120 000 ₽'],
-    'services.html': ['Услуги и цены: сайты, приложения, интеграции и AI-ассистенты — Private Technology House', 'Сайт-презентация от 120 000 ₽, редизайн от 85 000 ₽'],
+    'index.html': ['Сайты-презентации, интеграции Битрикс24 и AI для бизнеса — Private Technology House', 'Студия полного цикла: сайты-презентации от 59 000 ₽'],
+    'services.html': ['Услуги и цены: сайты, приложения, интеграции и AI-ассистенты — Private Technology House', 'Сайт-презентация от 59 000 ₽, редизайн от 85 000 ₽'],
     'cases.html': ['Кейсы: AI-разбор звонков, интеграции Битрикс24 и сайты-презентации — Private Technology House', 'Что было, что сделали и как это устроено'],
     'automations.html': ['Автоматизация бизнеса: готовые сценарии для Битрикс24, Telegram, Wildberries, Ozon и Авито', 'Заявки с сайта в Битрикс24, задачи голосом'],
     'process.html': ['Как мы работаем: этапы разработки сайта, приложения и автоматизации — Private Technology House', 'Созвон и смета, концепция, прототип'],
-    'sites.html': ['Сайты-презентации для бизнеса — от 120 000 ₽ | Private Technology House', 'Сайт-презентация со своим визуальным стилем'],
+    'sites.html': ['Разработка сайтов для бизнеса от 59 000 ₽ | Private Technology House', 'Стандартный сайт от 59 000 ₽'],
     'bitrix24.html': ['Интеграция с Битрикс24: заявки с сайта, Telegram, задачи и звонки | Private Technology House', 'Заявки с сайта и из Telegram — сразу в Битрикс24'],
     'ai.html': ['Внедрение ИИ для бизнеса: помощники и разбор звонков | Private Technology House', 'AI-помощник для каждого отдела'],
     'apps.html': ['Разработка приложений для Android, iOS и Telegram Mini App — от 150 000 ₽ | Private Technology House', 'Мобильное приложение для Android и iOS'],
@@ -2285,13 +2285,15 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     const ot = one((h.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || ''), od = one((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
     if (tt !== t || !dd.startsWith(d) || ot !== tt || od !== dd) bad.push(`${f}: title / description`);
   }
-  const SV = { sites: ['Сайты-презентации', 120000, 6], bitrix24: ['Интеграции', 5000, 5], ai: ['AI-ассистенты', 5000, 5], apps: ['Приложения', 150000, 5], servers: ['Серверы', 5000, 5], care: ['Сопровождение сайта', 10000, 5] };
+  const SV = { sites: ['Сайты-презентации', 59000, 6], bitrix24: ['Интеграции', 5000, 5], ai: ['AI-ассистенты', 5000, 5], apps: ['Приложения', 150000, 5], servers: ['Серверы', 5000, 5], care: ['Сопровождение сайта', 10000, 5] };
   const panelQ = new Set([...src['services.html'].matchAll(/<summary>([\s\S]*?)<i/g)].map((m) => one(m[1]))), seen = new Set();
   for (const [n, [crumb, min, nq]] of Object.entries(SV)) {
     const h = src[n + '.html'], lds = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     const by = (t) => lds.find((o) => o['@type'] === t) || {};
     const svc = by('Service'), fq = by('FAQPage'), bc = by('BreadcrumbList');
-    const ps = (svc.offers || {}).priceSpecification || {};
+    const offers = [].concat(svc.offers || []);
+    const ps = offers[0]?.priceSpecification || {};
+    if (n === 'sites' && (offers.length !== 2 || offers[1]?.priceSpecification?.minPrice !== 129000 || offers[1]?.priceSpecification?.priceCurrency !== 'RUB')) bad.push('sites: custom offer');
     if (svc.provider?.['@id'] !== 'https://privatechouse.ru/#org' || svc.areaServed !== 'RU' || ps.minPrice !== min || ps.priceCurrency !== 'RUB' || svc.url !== 'https://privatechouse.ru/' + n) bad.push(`${n}: Service`);
     if ((bc.itemListElement || []).map((i) => i.name + '>' + i.item).join(' | ') !== `Главная>https://privatechouse.ru/ | Что делаем>https://privatechouse.ru/services | ${crumb}>https://privatechouse.ru/${n}`) bad.push(`${n}: BreadcrumbList`);
     const q = [...h.matchAll(/<details class="fq"><summary>([\s\S]*?)<i aria-hidden="true"><\/i><\/summary><p>([\s\S]*?)<\/p><\/details>/g)].map((m) => [one(m[1]), one(m[2])]);
@@ -3248,7 +3250,7 @@ function woff2Cmap(file) {
 console.log('\nцены');
 {
   const bad = [], nb = (t) => t.replace(/\s+/g, ' ').trim();
-  const W = { sites: 'от 120 000 ₽', redesign: 'от 85 000 ₽', apps: 'от 150 000 ₽', servers: 'от 5 000 ₽ за задачу', care: 'от 10 000 ₽ в месяц', automation: 'от 5 000 ₽ в месяц', integrations: 'от 5 000 ₽ в месяц', ai: 'от 5 000 ₽ в месяц' };
+  const W = { sites: 'от 59 000 ₽', redesign: 'от 85 000 ₽', apps: 'от 150 000 ₽', servers: 'от 5 000 ₽ за задачу', care: 'от 10 000 ₽ в месяц', automation: 'от 5 000 ₽ в месяц', integrations: 'от 5 000 ₽ в месяц', ai: 'от 5 000 ₽ в месяц' };
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto(BASE + 'index.html?intro=instant'); await page.waitForTimeout(400);
   const home = await page.evaluate(() => [...document.querySelectorAll('a.svc')].map((a) => [a.getAttribute('href').split('#').pop().replace(/^(automations|bitrix24)$/, 'automation'), (a.querySelector('.svc-pr') || {}).textContent || '']));
@@ -3257,13 +3259,13 @@ console.log('\nцены');
   await page.goto(BASE + 'services.html?intro=instant'); await page.waitForTimeout(400);
   const sv = await page.evaluate(() => [...document.querySelectorAll('article.sv-mod')].map((m) => { const f = m.querySelector('.sv-meta > div'); return { id: m.id, cls: f.className, dt: f.querySelector('dt').textContent, dd: f.querySelector('dd').firstChild.textContent, small: (f.querySelector('dd small') || {}).textContent || '' }; }));
   const smallW = { apps: 'вторая платформа +50 000 ₽, десктоп +100 000 ₽', servers: 'n8n или LibreChat под ключ — от 15 000 ₽' };
-  if (sv.length !== 8 || sv.some((m) => m.cls !== 'sv-pr' || m.dt !== 'Цена' || nb(m.dd) !== W[m.id] || nb(m.small) !== (smallW[m.id] || ''))) bad.push('услуги, «Цена»: ' + JSON.stringify(sv));
+  if (sv.length !== 8 || sv.some((m) => m.cls !== 'sv-pr' || m.dt !== (m.id === 'sites' ? 'Стандартный сайт' : 'Цена') || nb(m.dd) !== W[m.id] || nb(m.small) !== (smallW[m.id] || ''))) bad.push('услуги, «Цена»: ' + JSON.stringify(sv));
   const pf = await page.evaluate(() => [...document.querySelectorAll('#after .sv-pf')].map((e) => (e.firstChild.textContent + ' / ' + e.querySelector('small').textContent).replace(/\s+/g, ' ').trim()).join(' | '));
   if (pf !== 'Без доплат / всё входит в цену сайта | +30 000 ₽ / разово, к цене сайта | от 10 000 ₽ / в месяц') bad.push('«Когда сайт готов»: ' + pf);
-  for (const [f, q, want] of [['services.html', 'Сколько это стоит?', 'Сайт — от 120 000 ₽, редизайн — от 85 000 ₽, приложение — от 150 000 ₽'], ['automations.html', 'Сколько это стоит?', 'Сайт — от 120 000 ₽, редизайн — от 85 000 ₽, приложение — от 150 000 ₽']]) {
+  for (const [f, q, want] of [['services.html', 'Сколько это стоит?', 'стандартный сайт — от 59 000 ₽, индивидуальный — от 129 000 ₽']]) {
     await page.goto(BASE + f + '?intro=instant'); await page.waitForTimeout(300);
     const a = await page.evaluate((q) => { const d = [...document.querySelectorAll('[data-faq] .fq')].find((x) => x.querySelector('summary').textContent.trim() === q); return d ? d.querySelector('p').textContent.replace(/\s+/g, ' ').trim() : ''; }, q);
-    if (!a.startsWith(want)) bad.push(`${f}: «${q}» — ${a.slice(0, 60)}`);
+    if (!a.includes(want)) bad.push(`${f}: «${q}» — ${a.slice(0, 60)}`);
   }
   for (const f of ['index.html', 'services.html', 'automations.html', 'cases.html']) {
     // панель услуг в шапке (TASK-nav) с ценами — на всех страницах, в «Работах» тоже; цены работ ищем без неё

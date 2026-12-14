@@ -1204,6 +1204,7 @@ a[href],button,summary,label,select,[role="button"],[data-obj],.cx-i,.nb,.pt .cm
 /* одна карточка на всю ширину (/bitrix24, «Любая связка»; TASK-works): на телефоне — не лентой */
 .sv-paths.c1{grid-template-columns:minmax(0,1fr)}
 @media (max-width:760px){.sv-paths.c1 .sv-path{flex:1 1 auto}}
+@media (max-width:760px){#site-formats{display:grid;overflow:visible;margin:0;padding:0!important}}
 .sv-mod.sv-inc{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}
 .sv-where{gap:10px}
 .pt .sv-info a.sv-go.sv-dl{color:#BCD3DE}
