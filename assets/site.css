@@ -707,6 +707,11 @@ html.pt-lock .sec,html.pt-lock .topbar,html.pt-lock .pult{visibility:hidden;tran
 .sv-sh{margin:0;font-size:20px;font-weight:500;color:#EEF3F6}
 .sv-sd{margin:0;font-size:15px;line-height:1.55;color:#9DB0BC}
 /* «После запуска»: три пути; «Оставить нам» — выделен */
+header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
+[data-sec="templates"] .h2 + .lead{margin-block-start:16px}
+@media (max-width:760px){
+  .row-h.gx{row-gap:12px}
+}
 .sv-paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .sv-path{position:relative;display:flex;flex-direction:column;gap:16px;padding:30px 28px 28px;border-radius:26px}
 .sv-path.is-rec{border-color:rgba(142,216,248,.5);box-shadow:inset 0 1px 0 rgba(246,248,250,.06),0 30px 60px -30px rgba(0,0,0,.55),0 0 80px -40px #8ED8F8}
@@ -773,7 +778,7 @@ html.pt-lock .sec,html.pt-lock .topbar,html.pt-lock .pult{visibility:hidden;tran
 .sv-rows li::before{top:26px}
 .sv-rn{font-size:16px}
 .sv-steps{grid-template-columns:minmax(0,1fr);gap:0}
-.sv-step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:6px 12px;padding:18px 0}
+.sv-step{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px 12px;padding:18px 0}
 .sv-sn{grid-row:1 / span 2;font-size:22px}
 .sv-path{padding:24px 20px 22px}
 .sv-q summary{font-size:16.5px;min-height:60px}
