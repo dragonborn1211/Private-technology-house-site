@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Зачем мы открыли блог PTH | Private Technology House</title>
+<meta name="description" content="Как разобраться в сайтах, автоматизации, интеграциях и ИИ. Блог Private Technology House о рабочих процессах, понятных схемах и проверке результата.">
+<link rel="canonical" href="https://privatechouse.ru/blog/zachem-my-otkryli-blog-pth">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/site.css">
+<meta property="og:title" content="Зачем мы открыли блог PTH">
+<meta property="og:description" content="Как разобраться в сайтах, автоматизации, интеграциях и ИИ. Блог Private Technology House о рабочих процессах, понятных схемах и проверке результата.">
+<meta property="og:url" content="https://privatechouse.ru/blog/zachem-my-otkryli-blog-pth">
+<meta property="og:image" content="https://privatechouse.ru/assets/pth-blog-welcome.webp">
+<style>
+.journal{width:min(760px,calc(100% - 40px));margin:0 auto;padding:32px 0 64px;color:#e5eff5;line-height:1.75;font-size:clamp(16px,2vw,19px)}
+.journal a{color:#9edbfc;text-decoration:underline;text-underline-offset:.2em}
+.journal nav{display:flex;flex-wrap:wrap;gap:12px 24px;margin-bottom:45px}
+.journal h1{font-size:clamp(36px,7vw,72px);line-height:1.08;letter-spacing:-.04em;margin:0 0 22px}
+.journal h2{font-size:clamp(24px,4vw,36px);line-height:1.2;margin:44px 0 12px}
+.journal p{margin:0 0 18px}.journal time{color:#a6c1d1}.journal img{display:block;width:100%;height:auto;border-radius:20px;border:1px solid #31495b;margin:30px 0}
+.flow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0;list-style:none;margin:24px 0}
+.flow li{padding:16px;background:#142533;border:1px solid #355166;border-radius:14px;animation:flow-in .38s ease-out both}
+.flow li:nth-child(2){animation-delay:.10s}.flow li:nth-child(3){animation-delay:.20s}.flow strong,.flow span{display:block}.flow span{font-size:.92em}
+@keyframes flow-in{from{opacity:.55;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(max-width:570px){.flow{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.flow li{animation:none}}
+</style>
+
+</head><body style="background:#0A121A">
+<main class="journal">
+<nav aria-label="Навигация"><a href="/">Private Technology House</a><a href="/blog">Блог</a><a href="/services">Услуги</a></nav>
+<article><h1>Зачем мы открыли блог PTH</h1><p>Представьте, что заявка с сайта приходит на почту, менеджер переносит её в таблицу, а потом вручную пишет коллеге. У компании уже есть сайт, почта и таблица. Работа всё равно держится на том, что кто-то заметит письмо и успеет его обработать. В блоге PTH будем разбирать такие ситуации и показывать, где технология действительно помогает.</p><img src="/assets/pth-blog-welcome.webp" width="1280" height="720" alt="Блокнот с простой схемой движения рабочей заявки">
+<h2>Чем занимается PTH</h2>
+<p>Private Technology House разрабатывает и сопровождает сайты и приложения, связывает сервисы и автоматизирует повторяющуюся работу. Когда задаче подходит ИИ, мы используем его для конкретного шага: разобрать сообщение, найти ответ в базе знаний или подготовить черновик. Например, перенести заявку из формы в CRM можно обычными правилами. ИИ пригодится, если из свободного текста заявки нужно выделить, о чём спрашивает клиент.</p>
+<h2>Что будет в блоге</h2>
+<p>Начнём с основных понятий. Объясним, что такое API и вебхук, как заявка попадает из формы в CRM и почему ответы ИИ нужно проверять. Сложные процессы будем показывать на схемах: откуда приходят данные, что с ними происходит и кто видит результат. По ходу разберём, где возможен сбой, как его заметить и когда лучше оставить решение человеку.</p>
+<h2>Как начать с одного процесса</h2>
+<p>Выберите задачу, которая повторялась несколько раз за неделю. Запишите, с чего она начинается, кто передаёт данные дальше и что считается выполнением. Для заявки с сайта это выглядит так:</p>
+<ol class="flow" aria-label="Путь заявки с сайта">
+<li><strong>Форма</strong><span>Клиент оставляет контакты и вопрос.</span></li>
+<li><strong>CRM</strong><span>Система создаёт карточку заявки.</span></li>
+<li><strong>Менеджер</strong><span>Видит заявку и связывается с клиентом.</span></li>
+</ol>
+<p>Проверьте исключения. Что произойдёт, если клиент отправит форму дважды? Кто узнает, что карточка не создалась? Эти вопросы помогают понять, какую часть работы уже можно автоматизировать и какую пока оставить человеку.</p>
+<p>Если хотите посмотреть, с какими задачами мы работаем, начните со страницы <a href="/automation">«Автоматизация»</a> или <a href="/cases">примеров работ PTH</a>.</p>
+</article>
+</main>
+</body></html>
