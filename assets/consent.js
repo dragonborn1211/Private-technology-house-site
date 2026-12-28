@@ -1,6 +1,6 @@
-// Согласие на cookie и Яндекс Метрика (TASK-about-analytics.md, раздел 3). Метрика ставит cookie и собирает данные о
-// посетителе, поэтому загружается только после «Принять»; «Отклонить» рядом и того же веса. Выбор — localStorage['pt-consent']
-// ('yes' / 'no'); хранилище недоступно — плашка на каждой странице, Метрики без «Принять» нет. Плашка — после сборки первого
+// Метрика и GA4 через GTM загружаются только после «Принять». Раньше согласие 'yes' относилось только
+// к Метрике, поэтому запрашиваем его заново. Отказ 'no' сохраняется. Если localStorage недоступен,
+// выбор действует до конца просмотра этой страницы. Плашка — после сборки первого
 // экрана (pt:secdone первого экрана или 4 с, что раньше), не поверх вступления; reduced motion и страница без движка
 // (privacy.html) — сразу. «Настройки cookie» в политике ([data-ck-open], без JS скрыта) открывают её снова. Метрика грузится тоже
 // после первого экрана и в простое браузера: вебвизор не пишет самую тяжёлую часть анимации, кадры вступления не отнимаются.
@@ -12,13 +12,16 @@
 // ссылки на другую страницу — по её адресу. В Метрике цели cta и lead заводятся «JavaScript-событием» с этими идентификаторами.
 // Подключается последним на всех страницах.
 (function () {
-  var YM_ID = 113667313;   // номер счётчика; 0 — Метрика выключена, плашки нет
-  var KEY = 'pt-consent', de = document.documentElement, I = window.PTI18N, box = null, ymOn = false, ready = false, wait = [];
+  var YM_ID = 113667313;
+  var GTM_ID = 'GTM-N4CHVTBR';
+  var KEY = 'pt-consent', ACCEPTED = 'yes-v2';
+  var de = document.documentElement, I = window.PTI18N, box = null, started = false, ready = false, wait = [];
   // У несуществующего адреса и закрытого предпросмотра в пути могут быть произвольные данные.
   var canonical = document.querySelector('link[rel="canonical"]');
   var PAGE_PATH = canonical ? new URL(canonical.href).pathname : '/404';
   var PAGE = PAGE_PATH.replace(/^\/en\//, '/').replace(/\/$/, '').split('/').pop() || 'index';
-  if (!YM_ID) return;
+  if (!YM_ID && !GTM_ID) return;
+  var saved = get(), allowed = saved === ACCEPTED;
   function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function put(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* хранилище запрещено — спросим на следующей странице */ } }
 
@@ -51,8 +54,8 @@
     box = document.createElement('div');
     box.className = 'ck'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Cookie');
     // на телефоне — короткий текст (.ck-s, site.css): полный занимал три строки и пятую часть экрана (TASK-polish-2.md, 4)
-    box.innerHTML = '<p class="ck-l">Сайт использует cookie и Яндекс Метрику, чтобы понимать, какие страницы полезны. Подробнее — в <a href="' + href + '">политике конфиденциальности</a>.</p>' +
-      '<p class="ck-s">Используем cookie и Яндекс Метрику. <a href="' + href + '">Подробнее</a></p>' +
+    box.innerHTML = '<p class="ck-l">Сайт использует cookie, Яндекс Метрику и Google Analytics, чтобы понимать, какие страницы полезны. Подробнее — в <a href="' + href + '">политике конфиденциальности</a>.</p>' +
+      '<p class="ck-s">Cookie, Яндекс Метрика и Google Analytics. <a href="' + href + '">Подробнее</a></p>' +
       '<div class="ck-b"><button type="button" class="y">Принять</button><button type="button" class="n">Отклонить</button></div>';
     translate(box);
     box.querySelector('.y').addEventListener('click', accept);
@@ -65,19 +68,22 @@
     var b = box; box = null; de.classList.remove('ck-open');
     b.classList.add('ck-out'); setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 300);
   }
-  function accept() { put('yes'); close(); whenReady(loadYm); }
+  function accept() { allowed = true; put(ACCEPTED); close(); whenReady(loadAnalytics); }
   function decline() {
-    var was = get() === 'yes' || ymOn;
-    ymOn = false; pend = [];
+    var was = allowed || get() === 'yes';
+    allowed = false; pend = [];
     put('no'); close();
-    // передумал после «Принять»: стереть cookie и хранилище Метрики и начать страницу без неё
-    if (was) { clearYm(); location.reload(); }
+    if (was) {
+      window['ga-disable-G-X8628L9LKZ'] = true;
+      clearAnalytics();
+      location.reload();
+    }
   }
-  function clearYm() {
+  function clearAnalytics() {
     var host = location.hostname, root = host.replace(/^www\./, ''), exp = '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
     document.cookie.split(';').forEach(function (c) {
       var n = c.split('=')[0].trim();
-      if (!/^_ym/.test(n)) return;
+      if (!/^(_ym|_ga(?:_|$)|_gid$|_gat(?:_|$))/.test(n)) return;
       document.cookie = n + exp; document.cookie = n + exp + '; domain=' + host; document.cookie = n + exp + '; domain=.' + root;
     });
     try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^_ym/.test(k)) localStorage.removeItem(k); } } catch (e) { /* нет хранилища */ }
@@ -103,11 +109,48 @@
     badge.src = 'https://yandex.ru/cycounter?' + site + '&theme=light&lang=' + (de.lang === 'en' ? 'en' : 'ru');
   }
 
-  function loadYm() {
-    if (ymOn || get() === 'no') return; ymOn = true;
-    showYandexQuality();
+  // Включённый в контейнере автоматический учёт исходящих переходов берёт полный href.
+  // Оставляем только домен мессенджера, без адресата, телефона и текста сообщения.
+  function protectContactLinks() {
+    var layer = window.dataLayer, push = layer.push;
+    layer.push = function () {
+      for (var i = 0; i < arguments.length; i++) {
+        var item = arguments[i];
+        if (!item || item.event !== 'gtm.linkClick') continue;
+        var a = item['gtm.element'];
+        if (a && channelOf(a)) {
+          item['gtm.elementUrl'] = a.protocol === 'https:' ? a.origin + '/' : a.protocol;
+          item['gtm.elementText'] = channelOf(a)[1];
+        }
+      }
+      return push.apply(this, arguments);
+    };
+  }
+  function loadGtm() {
+    // Вне рабочего домена, на 404 и в предпросмотрах просмотры не считаем.
+    if (!GTM_ID || !canonical || location.origin !== 'https://privatechouse.ru') return;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+    window.gtag('consent', 'default', {
+      analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'
+    });
+    window.gtag('set', { allow_google_signals: false, allow_ad_personalization_signals: false });
+    // Поток и автоматические page_view настроены в GTM. Повторный config дублировал бы просмотры.
+    window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+    var script = document.createElement('script');
+    script.async = true;
+    script.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
+    script.onload = protectContactLinks;
+    document.head.appendChild(script);
+  }
+  function loadAnalytics() {
+    if (started || !allowed) return;
+    started = true;
+    if (YM_ID) showYandexQuality();
     var go = function () {
-      if (!ymOn) return;
+      if (!allowed) return;
+      loadGtm();
+      if (!YM_ID) return;
       (function (m, e, t, r, i, k, a) {
         m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments); }; m[i].l = 1 * new Date();
         for (var j = 0; j < document.scripts.length; j++) { if (document.scripts[j].src === r) return; }
@@ -123,7 +166,7 @@
   // цель до кода счётчика (он ставится в простое) — в очередь, после init; до «Принять» — никуда
   var pend = [], initialized = false;
   function goal(id, params) {
-    if (!ymOn && get() !== 'yes') return;
+    if (!allowed || !YM_ID) return;
     params = params || {};
     params.context = params.context || {};
     params.context.page = PAGE_PATH;
@@ -197,7 +240,7 @@
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('[data-ck-open]')) { e.preventDefault(); open(); return; }
-    if ((!ymOn && get() !== 'yes') || t.closest('.ck')) return;
+    if (!allowed || !YM_ID || t.closest('.ck')) return;
     // любая кнопка и ссылка — цель cta, обращение — ещё и lead (track)
     var el = t.closest('a[href], button, summary, [role="button"]');
     if (el) {
@@ -224,7 +267,18 @@
     goal('faq_open', { page: source });
   });
 
-  var c = get();
-  if (c === 'yes') whenReady(loadYm);
-  else if (c !== 'no') whenReady(open);
+  // Отзыв из другой вкладки и возврат из кэша «Назад».
+  function syncChoice() {
+    var choice = get();
+    if (choice === 'no') {
+      if (allowed) decline(); else close();
+    } else if (choice === ACCEPTED && !allowed) {
+      allowed = true; close(); whenReady(loadAnalytics);
+    }
+  }
+  window.addEventListener('storage', function (e) { if (e.key === KEY) syncChoice(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) syncChoice(); });
+  if (allowed) whenReady(loadAnalytics);
+  else if (saved === 'no') clearAnalytics();
+  else whenReady(function () { if (!allowed && get() !== 'no') open(); });
 })();

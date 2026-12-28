@@ -832,9 +832,9 @@
     'Политика конфиденциальности': 'Privacy policy (in Russian)',
     // плашка cookie (assets/consent.js, раздел 3)
     // плашка cookie на телефоне — коротко (TASK-polish-2.md, 4)
-    'Используем cookie и Яндекс Метрику.': 'We use cookies and Yandex Metrica.',
+    'Cookie, Яндекс Метрика и Google Analytics.': 'Cookies, Yandex Metrica and Google Analytics.',
     'Подробнее': 'Details',
-    'Сайт использует cookie и Яндекс Метрику, чтобы понимать, какие страницы полезны. Подробнее — в': 'The site uses cookies and Yandex Metrica to see which pages are useful. Details are in the',
+    'Сайт использует cookie, Яндекс Метрику и Google Analytics, чтобы понимать, какие страницы полезны. Подробнее — в': 'We use cookies, Yandex Metrica and Google Analytics to see which pages are useful. Read our',
     'политике конфиденциальности': 'privacy policy (in Russian)',
     'Принять': 'Accept',
     'Отклонить': 'Decline',

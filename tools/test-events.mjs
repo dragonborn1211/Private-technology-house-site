@@ -90,7 +90,7 @@ async function run(browser, lang) {
     await page.locator('[data-ck-open]').first().evaluate(b=>b.click());
     await page.locator('.ck .y').click();
     await idleStart();
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pt-consent')),'yes');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pt-consent')),'yes-v2');
     assert.deepEqual(await goals(), []);
     for (const [path, event] of [['services#faq','faq_open'],['cases#case-tg-crm','case_open']]) {
       await page.goto(start + path);
@@ -243,9 +243,83 @@ async function journey(browser, lang, width, reducedMotion) {
   } finally { await ctx.close(); }
 }
 
+// Serve the local build under the public origin. All external scripts and hits are intercepted.
+async function googleConsent(browser) {
+  const site = 'https://privatechouse.ru';
+  const gtm = 'https://www.googletagmanager.com/gtm.js?id=GTM-N4CHVTBR';
+  const ctx = await browser.newContext({ reducedMotion:'reduce', serviceWorkers:'block' });
+  const hits = [], unexpected = [];
+  await ctx.route('**/*', async route => {
+    const url = route.request().url();
+    if (url.startsWith(site+'/')) {
+      return route.fulfill({response:await route.fetch({url:origin+url.slice(site.length)})});
+    }
+    if (url === badgeURL('ru') || url === badgeURL('en')) return mockBadge(route);
+    if (url === gtm || url === 'https://mc.yandex.ru/metrika/tag.js') hits.push(url);
+    else unexpected.push(url);
+    return route.fulfill({contentType:'application/javascript', body:'/* test only */'});
+  });
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(7500);
+  const count = () => hits.filter(u=>u===gtm).length;
+  try {
+    await p.goto(site+'/privacy');
+    await p.evaluate(()=>localStorage.setItem('pt-consent','yes'));
+    await p.reload();
+    await p.locator('.ck').waitFor();
+    assert.match(await p.locator('.ck').innerText(),/Google Analytics/);
+    assert.deepEqual(hits,[]);
+    await p.locator('.ck .n').click();
+    await p.goto(site+'/blog/');
+    assert.equal(await p.locator('.ck').count(),0);
+    assert.deepEqual(hits,[]);
+    await p.goto(site+'/privacy');
+    const settings = p.locator('[data-ck-open]').first();
+    await settings.click();
+    await Promise.all([p.waitForResponse(gtm),p.locator('.ck .y').click()]);
+    await p.waitForLoadState('networkidle');
+    assert.equal(count(),1);
+    const consent = await p.evaluate(()=>[...window.dataLayer[0]]);
+    assert.deepEqual(consent,['consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'}]);
+    const contact = await p.evaluate(()=>{
+      const a = document.createElement('a');
+      a.href = 'https://wa.me/123456789?text=PRIVATE_TEST';
+      const item = {event:'gtm.linkClick','gtm.element':a,'gtm.elementUrl':a.href,'gtm.elementText':'PRIVATE_TEST'};
+      window.dataLayer.push(item);
+      return [item['gtm.elementUrl'],item['gtm.elementText'],a.href];
+    });
+    assert.deepEqual(contact,['https://wa.me/','WhatsApp','https://wa.me/123456789?text=PRIVATE_TEST']);
+    await settings.click();
+    await p.locator('.ck:not(.ck-out) .y').click();
+    assert.equal(await p.evaluate(()=>window.dataLayer.filter(x=>x.event==='gtm.js').length),1);
+    assert.equal(count(),1);
+    const second = await ctx.newPage();
+    await Promise.all([second.waitForResponse(gtm),second.goto(site+'/en/services')]);
+    assert.equal(count(),2);
+    await p.evaluate(()=>{
+      document.cookie='_ga=123; path=/';
+      document.cookie='_ga_X8628L9LKZ=456; domain=.privatechouse.ru; path=/';
+      document.cookie='keep=1; path=/';
+    });
+    await settings.click();
+    await Promise.all([p.waitForEvent('load'),second.waitForEvent('load'),p.locator('.ck:not(.ck-out) .n').click()]);
+    assert.deepEqual((await ctx.cookies()).map(c=>c.name),['keep']);
+    assert.equal(await second.evaluate(()=>!!window.gtag),false);
+    await second.close();
+    await p.evaluate(()=>localStorage.setItem('pt-consent','yes-v2'));
+    const prior = count();
+    await p.goto(site+'/unknown-page');
+    await p.waitForLoadState('networkidle');
+    assert.equal(count(),prior);
+    assert.deepEqual(unexpected,[]);
+    console.log(browser.browserType().name(), 'GTM consent, repeat, revoke, 404 passed');
+  } finally { await ctx.close(); }
+}
+
 for (const type of [chromium, webkit]) {
   const browser = await type.launch();
   try {
+    await googleConsent(browser);
     for (const lang of ['ru','en']) {
       await run(browser,lang);
       for (const width of [1440,390]) {

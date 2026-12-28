@@ -1843,8 +1843,8 @@ console.log('\nреквизиты и политика конфиденциаль
 }
 // Cookie и Метрика (TASK-about-analytics.md, раздел 3–4): consent.js последним на всех страницах; первый заход — до клика нет
 // запросов к mc.yandex.ru и cookie _ym*, плашка появляется после сборки первого экрана (не раньше); «Отклонить» — после
-// перезагрузки плашки нет, запросов нет; «Принять» — после первого экрана запрос mc.yandex.ru/metrika/tag.js; при 'yes' клик по
-// Telegram — reachGoal('tg', …) (заглушка window.ym); YM_ID = 0 — плашки нет; EN — плашка по-английски; privacy.html — плашка
+// перезагрузки плашки нет, запросов нет; «Принять» — после первого экрана запрос mc.yandex.ru/metrika/tag.js; при 'yes-v2' клик по
+// Telegram — reachGoal('tg', …) (заглушка window.ym); Оба счётчика выключены — плашки нет; EN — плашка по-английски; privacy.html — плашка
 // сразу; на главной — yandex-verification. Метрику по-настоящему не грузим: запросы перехватываются.
 console.log('\ncookie и Метрика');
 {
@@ -1857,7 +1857,7 @@ console.log('\ncookie и Метрика');
   const mk = async (opts = {}) => {
     const ctx = await quick.newContext({ viewport: { width: 1440, height: 900 } });
     const mc = [];
-    await ctx.route('**/mc.yandex.ru/**', (r) => { mc.push(r.request().url()); r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }); });
+    await ctx.route(/^https:\/\/(mc\.yandex\.ru\/|yandex\.ru\/cycounter|www\.googletagmanager\.com\/|(?:[\w.-]+\.)?google-analytics\.com\/)/, (r) => { mc.push(r.request().url()); r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }); });
     if (opts.js) await ctx.route('**/assets/consent.js*', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: opts.js }));
     await ctx.addInitScript((o) => {
       if (o.consent) try { localStorage.setItem('pt-consent', o.consent); } catch (e) { /* нет хранилища */ }
@@ -1882,7 +1882,7 @@ console.log('\ncookie и Метрика');
     else if (!(t.hero > 0 && t.ck >= t.hero)) bad.push(`плашка раньше сборки первого экрана: ${JSON.stringify(t)}`);
     if (mc.length || cookies.length) bad.push(`до согласия: запросов к Метрике ${mc.length}, cookie _ym ${cookies.length}`);
     const txt = shown ? await page.evaluate(() => document.querySelector('.ck').textContent) : '';
-    if (shown && !/Принять/.test(txt)) bad.push(`текст плашки: ${txt}`);
+    if (shown && (!/Принять/.test(txt) || !txt.includes('Google Analytics'))) bad.push(`текст плашки: ${txt}`);
     if (shown) await page.click('.ck .n');
     await page.reload(); await page.waitForTimeout(5500);
     if (await page.$('.ck') || mc.length) bad.push(`после «Отклонить»: плашка ${!!(await page.$('.ck'))}, запросов ${mc.length}`);
@@ -1898,12 +1898,12 @@ console.log('\ncookie и Метрика');
     await page.goto(BASE + 'index.html');
     if (await ckWait(page)) { await page.click('.ck .y'); await page.waitForTimeout(3500); }
     if (!mc.some((u) => /mc\.yandex\.ru\/metrika\/tag\.js/.test(u))) bad.push(`после «Принять» нет запроса tag.js (${mc.join(', ') || 'запросов нет'})`);
-    if (await page.evaluate(() => localStorage.getItem('pt-consent')) !== 'yes') bad.push('после «Принять» выбор не запомнен');
+    if (await page.evaluate(() => localStorage.getItem('pt-consent')) !== 'yes-v2') bad.push('после «Принять» выбор не запомнен');
     await ctx.close();
   }
-  // 'yes': цель tg по клику на Telegram
+  // 'yes-v2': цель tg по клику на Telegram
   {
-    const { ctx, page } = await mk({ consent: 'yes', stub: true });
+    const { ctx, page } = await mk({ consent: 'yes-v2', stub: true });
     // Метрика — после первого экрана и в простое браузера (requestIdleCallback, не дольше 3 с)
     await page.goto(BASE + 'index.html'); await page.waitForTimeout(7000);
     const calls = await page.evaluate(() => { document.addEventListener('click', (e) => e.preventDefault()); document.querySelector('#contact a[href*="t.me/dragonborne0"]').click(); document.querySelector('footer .foot-ico a[href*="max.ru"]').click(); document.querySelector('footer .foot-ico a[href*="wa.me"]').click(); document.querySelector('footer .foot-ico a[href^="tel:"]').click(); document.querySelector('#contact .ct-alt a[href*="wa.me"]').click(); return (window.__ym || []).map((c) => c[1] + ':' + (c[2] || '') + ':' + JSON.stringify(c[3] || {})); });
@@ -1916,11 +1916,11 @@ console.log('\ncookie и Метрика');
     if (await page.$('.ck')) bad.push('при согласии плашка показана');
     await ctx.close();
   }
-  // YM_ID = 0 — плашки нет
+  // Оба счётчика выключены — плашки нет
   {
-    const { ctx, page } = await mk({ js: cjs.replace(/var YM_ID = \d+;/, 'var YM_ID = 0;') });
+    const { ctx, page } = await mk({ js: cjs.replace(/var YM_ID = \d+;/, 'var YM_ID = 0;').replace(/var GTM_ID = '[^']+';/, "var GTM_ID = '';") });
     await page.goto(BASE + 'index.html');
-    if (await ckWait(page, 5500)) bad.push('YM_ID = 0: плашка показана');
+    if (await ckWait(page, 5500)) bad.push('счётчики выключены: плашка показана');
     await ctx.close();
   }
   // EN; privacy.html — сразу
@@ -1928,14 +1928,14 @@ console.log('\ncookie и Метрика');
     const { ctx, page } = await mk();
     await page.goto(BASE + 'index.html?lang=en');
     const en = (await ckWait(page)) ? await page.evaluate(() => document.querySelector('.ck').textContent) : '';
-    if (!/Accept/.test(en) || /[А-Яа-яЁё]/.test(en)) bad.push(`EN: плашка «${en}»`);
+    if (!/Accept/.test(en) || !en.includes('Google Analytics') || /[А-Яа-яЁё]/.test(en)) bad.push(`EN: плашка «${en}»`);
     await page.goto(BASE + 'privacy.html');
     if (!(await ckWait(page, 1500))) bad.push('privacy.html: плашки нет сразу');
     await ctx.close();
   }
   await quick.close();
   if (bad.length) fail('cookie и Метрика: ' + bad.join('; '));
-  else console.log('  ✓ до согласия нет Метрики и cookie _ym, плашка после первого экрана, «Отклонить» запоминается, «Настройки cookie» открывают снова, «Принять» грузит tag.js, цели tg (место и текст), max, wa и phone, YM_ID = 0 — без плашки, EN — по-английски, политика — сразу; yandex-verification на главной');
+  else console.log('  ✓ до согласия нет Метрики и cookie _ym, плашка после первого экрана, «Отклонить» запоминается, «Настройки cookie» открывают снова, «Принять» грузит tag.js, цели tg (место и текст), max, wa и phone, Оба счётчика выключены — без плашки, EN — по-английски, политика — сразу; yandex-verification на главной');
 }
 // Связь (просьбы владельца): в подвале — иконки Telegram (t.me/dragonborne0), MAX (max.ru), WhatsApp (wa.me/79090243995) и
 // телефон (tel:+79090243995) — 44 px, с подписями; в обеих шапках «Обсудить проект» — список [data-cm] из тех же четырёх каналов
@@ -2884,7 +2884,7 @@ console.log('\nпанель разбора работы');
   const bad = [];
   const mkp = async (vp, opts = {}) => {
     const ctx = await browser.newContext({ viewport: vp, ...(opts.ctx || {}) });
-    await ctx.route('**/mc.yandex.ru/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await ctx.route(/^https:\/\/(mc\.yandex\.ru\/|yandex\.ru\/cycounter|www\.googletagmanager\.com\/|(?:[\w.-]+\.)?google-analytics\.com\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await ctx.addInitScript((o) => {
       try { localStorage.setItem('pt-consent', o.consent || 'no'); } catch (e) { /* нет хранилища */ }
       if (o.stub) window.ym = function () { (window.__ym = window.__ym || []).push([].slice.call(arguments)); };
@@ -3047,12 +3047,12 @@ console.log('\nпанель разбора работы');
     await ctx.close();
   }
   // Метрика: case_open только после «Принять»
-  for (const consent of ['yes', 'no']) {
+  for (const consent of ['yes-v2', 'no']) {
     const { ctx, page } = await mkp({ width: 1440, height: 900 }, { consent, stub: true });
     await page.goto(BASE + 'cases.html?intro=instant'); await page.waitForTimeout(4500);
     await page.click('#case-studio-os [data-cp-open]'); await page.waitForTimeout(500);
     const goals = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'case_open').map((c) => JSON.stringify(c[3])));
-    if (consent === 'yes' ? goals.join() !== '{"case":"studio-os","context":{"page":"/cases","language":"ru"}}' : goals.length) bad.push(`Метрика (${consent}): case_open ${goals.join(' | ') || 'нет'}`);
+    if (consent === 'yes-v2' ? goals.join() !== '{"case":"studio-os","context":{"page":"/cases","language":"ru"}}' : goals.length) bad.push(`Метрика (${consent}): case_open ${goals.join(' | ') || 'нет'}`);
     await ctx.close();
   }
   if (bad.length) fail('панель разбора работы: ' + bad.join('; '));
@@ -3068,7 +3068,7 @@ console.log('\nпанель «Частые вопросы»');
   const bad = [];
   const mkp = async (vp, opts = {}) => {
     const ctx = await browser.newContext({ viewport: vp, ...(opts.ctx || {}) });
-    await ctx.route('**/mc.yandex.ru/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
+    await ctx.route(/^https:\/\/(mc\.yandex\.ru\/|yandex\.ru\/cycounter|www\.googletagmanager\.com\/|(?:[\w.-]+\.)?google-analytics\.com\/)/, (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: '' }));
     await ctx.addInitScript((o) => {
       try { localStorage.setItem('pt-consent', o.consent || 'no'); } catch (e) { /* нет хранилища */ }
       if (o.stub) window.ym = function () { (window.__ym = window.__ym || []).push([].slice.call(arguments)); };
@@ -3167,7 +3167,7 @@ console.log('\nпанель «Частые вопросы»');
     await ctx.close();
   }
   // главная → «Вопросы» в подвале → services#faq, панель после сборки; Метрика: faq_open { page: index } только после «Принять»
-  for (const consent of ['yes', 'no']) {
+  for (const consent of ['yes-v2', 'no']) {
     const { ctx, page } = await mkp({ width: 1440, height: 900 }, { consent, stub: true });
     await page.goto(BASE + 'index.html?intro=instant'); await page.waitForTimeout(1500);
     await page.evaluate(() => document.querySelector('.foot').scrollIntoView({ behavior: 'instant' })); await page.waitForTimeout(900);
@@ -3175,8 +3175,8 @@ console.log('\nпанель «Частые вопросы»');
     const s = await fst(page), goals = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'faq_open').map((c) => JSON.stringify(c[3])));
     if (!s.open || s.hash !== '#faq' || !/\/services(\.html)?#faq$/.test(page.url())) bad.push(`с главной (${consent}): ${JSON.stringify(s)} ${page.url()}`);
     const faqGoal = page => JSON.stringify({ page, context: { page: '/services', language: 'ru' } });
-    if (consent === 'yes' ? goals.join() !== faqGoal('index') : goals.length) bad.push(`Метрика (${consent}): faq_open ${goals.join(' | ') || 'нет'}`);
-    if (consent === 'yes') {
+    if (consent === 'yes-v2' ? goals.join() !== faqGoal('index') : goals.length) bad.push(`Метрика (${consent}): faq_open ${goals.join(' | ') || 'нет'}`);
+    if (consent === 'yes-v2') {
       await page.keyboard.press('Escape'); await page.waitForTimeout(700); await page.click('.faq-link'); await page.waitForTimeout(600);
       const g2 = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'faq_open').map((c) => JSON.stringify(c[3])).join());
       if (g2 !== [faqGoal('index'), faqGoal('services')].join()) bad.push('Метрика, плашка услуг: ' + g2);
