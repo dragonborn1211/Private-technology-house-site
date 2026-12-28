@@ -102,7 +102,7 @@ function preview(article) {
 }
 
 // Standalone attachment for a single editorial decision. It contains the exact final
-// channel strings. The public targets are printed as text, never fetched by this preview.
+// channel strings. Link to the embedded reader until the real page is available.
 export function bundle({ article, posts, slot, mode, cover }) {
   const view = preview(article);
   const channels = { telegram: 'Telegram', max: 'MAX', vk: 'VK' };
@@ -113,6 +113,9 @@ export function bundle({ article, posts, slot, mode, cover }) {
     Buffer.from(cover, 'base64').subarray(-2).toString('hex') === 'ffd9' &&
     Object.keys(posts).length === names.length, 'invalid_bundle');
   const route = 'https://privatechouse.ru' + articlePath(article);
+  const label = 'Читать полностью на сайте';
+  const media = `<details class="post-cover"><summary>Обложка для Telegram и MAX</summary>
+    <figure><img alt="Обложка анонса" src="data:image/jpeg;base64,${cover}"></figure></details>`;
   const cards = names.map(name => {
     const message = posts[name];
     const query = new URLSearchParams({
@@ -122,22 +125,26 @@ export function bundle({ article, posts, slot, mode, cover }) {
     });
     const target = route + '?' + query;
     requireValue(typeof message === 'string' && message.length <= 8000 &&
-      message.includes('Читать полностью на сайте') &&
+      message.split(label).length === 2 && message.includes('\n' + label + '\n' + target) &&
       message.match(/https?:\/\/[^\s]+/g)?.join(' ') === target, 'invalid_post');
+    const [before, after] = message.split(label + '\n' + target);
+    const link = `<a class="post-read" href="#article">${label}</a>\n` +
+      `<a class="post-url" href="#article">${escape(target)}</a>`;
     return `<section class="post" id="post-${name}"><h2>${channels[name]}</h2>` +
-      `<p>${escape(message)}</p><a href="#review">К началу ↑</a></section>`;
+      `<p>${escape(before)}${link}${escape(after)}</p>` +
+      (name === 'telegram' ? media : '') + '<a href="#review">К началу ↑</a></section>';
   }).join('');
   const nav = names.map(n => `<a href="#post-${n}">${channels[n]}</a>`).join('');
   const scope = mode === 'pilot' ? 'Закрытый пилот · без публикации' : 'Публичный выпуск';
   const header = `<section id="review"><b>${scope}</b><p>${escape(slot)}</p>
     <nav><a href="#article">Статья</a>${nav}</nav>
-    <figure><img alt="Обложка анонса" src="data:image/jpeg;base64,${cover}">
-    <figcaption>Обложка для Telegram и MAX · VK без обложки</figcaption></figure>
-    <div>Адрес статьи · ${escape(route)}</div></section>`;
+    <div>До публикации ссылки в анонсах открывают статью в этом файле.</div></section>`;
   const css = `#review,.post{margin:28px 0;padding:24px 0;border-block:1px solid #bcd3de40;overflow-wrap:anywhere}
     #review b,.post h2{color:#9fe5d1}#review nav{display:flex;flex-wrap:wrap;gap:12px 24px}
-    #review a,.post a{color:#8ed8f8}#review figure{margin:22px 0}#review img{width:min(100%,650px);height:auto}
-    #review figcaption,#review div{font-size:15px;color:#bcd3de}
+    #review a,.post a,.post-cover summary{color:#8ed8f8;cursor:pointer}
+    .post-cover{margin:24px 0}.post-cover figure{margin:14px 0}.post-cover img{width:min(100%,650px);height:auto}
+    .post .post-read{text-decoration:underline;text-underline-offset:.18em;font-weight:600}
+    .post .post-url,#review div{font-size:15px;color:#bcd3de}#review div{margin-top:14px;line-height:1.55}
     #review p,.post p{white-space:pre-wrap;max-width:70ch;font-size:18px;line-height:1.55;margin:16px 0}`;
   const html = view.html
     .replace("font-src data:;", "font-src data:; img-src data:;")
@@ -145,7 +152,7 @@ export function bundle({ article, posts, slot, mode, cover }) {
     .replace('<article>', () => header + '<article id="article">')
     .replace('</aside></div></div></main>', () => '</aside>' + cards + '</div></div></main>');
   const result = parseHTML(html).document;
-  requireValue(result.querySelector('#review img') && result.querySelector('article#article') &&
+  requireValue(result.querySelector('#post-telegram .post-cover img') && result.querySelector('article#article') &&
     names.every(n => result.querySelector('#post-' + n + ' p')?.textContent === posts[n]), 'missing_content');
   return { digest: view.digest, html };
 }

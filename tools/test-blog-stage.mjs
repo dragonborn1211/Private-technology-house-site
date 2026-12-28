@@ -43,9 +43,18 @@ try {
   assert.equal(attachment.digest, first.approvedRevision);
   assert.match(attachment.html, /&lt;test&gt;/);
   assert.doesNotMatch(attachment.html, /href="https?:|<script/);
-  const images = parseHTML(attachment.html).document.querySelectorAll('img');
+  const doc = parseHTML(attachment.html).document;
+  const images = doc.querySelectorAll('img');
   assert.equal(images.length, 1);
-  assert.ok(images[0].closest('#review figure'));
+  assert.ok(images[0].closest('#post-telegram details:not([open]) figure'));
+  assert.equal(doc.querySelector('#review img'), null);
+  assert.ok(attachment.html.indexOf('<img') > attachment.html.indexOf('</article>'));
+  for (const [platform, text] of Object.entries(input.posts)) {
+    const section = doc.querySelector('#post-' + platform);
+    assert.equal(section.querySelector('p').textContent, text);
+    assert.equal(section.querySelector('a.post-read[href="#article"]').textContent, 'Читать полностью на сайте');
+    assert.equal(section.querySelector('a.post-url[href="#article"]').textContent, text.split('\n').at(-1));
+  }
   assert.equal(images[0].getAttribute('src'), 'data:image/jpeg;base64,' + input.cover);
   withoutCover(attachment.html, 'main article');
   withoutCover(renderPage('preview', [input.article], input.article, true));
