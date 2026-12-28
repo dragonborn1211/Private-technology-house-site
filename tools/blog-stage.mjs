@@ -101,6 +101,55 @@ function preview(article) {
   return { digest: revision({ ...article, status: 'published' }), html: offline(document, article) };
 }
 
+// Standalone attachment for a single editorial decision. It contains the exact final
+// channel strings. The public targets are printed as text, never fetched by this preview.
+export function bundle({ article, posts, slot, mode, cover }) {
+  const view = preview(article);
+  const channels = { telegram: 'Telegram', max: 'MAX', vk: 'VK' };
+  const names = Object.keys(channels);
+  requireValue(article.locale === 'ru' && ['pilot', 'public'].includes(mode) &&
+    typeof slot === 'string' && slot.length <= 160 &&
+    typeof cover === 'string' && /^\/9j\/[a-zA-Z0-9+/]+=*$/.test(cover) &&
+    Buffer.from(cover, 'base64').subarray(-2).toString('hex') === 'ffd9' &&
+    Object.keys(posts).length === names.length, 'invalid_bundle');
+  const route = 'https://privatechouse.ru' + articlePath(article);
+  const cards = names.map(name => {
+    const message = posts[name];
+    const query = new URLSearchParams({
+      utm_source: name, utm_medium: 'social',
+      utm_campaign: 'pth_expertise_' + article.publishedAt.slice(0, 7).replace('-', '_'),
+      utm_content: article.slug.replaceAll('-', '_') + '_note_v' + article.version
+    });
+    const target = route + '?' + query;
+    requireValue(typeof message === 'string' && message.length <= 8000 &&
+      message.includes('Читать полностью на сайте') &&
+      message.match(/https?:\/\/[^\s]+/g)?.join(' ') === target, 'invalid_post');
+    return `<section class="post" id="post-${name}"><h2>${channels[name]}</h2>` +
+      `<p>${escape(message)}</p><a href="#review">К началу ↑</a></section>`;
+  }).join('');
+  const nav = names.map(n => `<a href="#post-${n}">${channels[n]}</a>`).join('');
+  const scope = mode === 'pilot' ? 'Закрытый пилот · без публикации' : 'Публичный выпуск';
+  const header = `<section id="review"><b>${scope}</b><p>${escape(slot)}</p>
+    <nav><a href="#article">Статья</a>${nav}</nav>
+    <figure><img alt="Обложка анонса" src="data:image/jpeg;base64,${cover}">
+    <figcaption>Обложка для Telegram и MAX · VK без обложки</figcaption></figure>
+    <div>Адрес статьи · ${escape(route)}</div></section>`;
+  const css = `#review,.post{margin:28px 0;padding:24px 0;border-block:1px solid #bcd3de40;overflow-wrap:anywhere}
+    #review b,.post h2{color:#9fe5d1}#review nav{display:flex;flex-wrap:wrap;gap:12px 24px}
+    #review a,.post a{color:#8ed8f8}#review figure{margin:22px 0}#review img{width:min(100%,650px);height:auto}
+    #review figcaption,#review div{font-size:15px;color:#bcd3de}
+    #review p,.post p{white-space:pre-wrap;max-width:70ch;font-size:18px;line-height:1.55;margin:16px 0}`;
+  const html = view.html
+    .replace("font-src data:;", "font-src data:; img-src data:;")
+    .replace('</style>', () => css + '</style>')
+    .replace('<article>', () => header + '<article id="article">')
+    .replace('</aside></div></div></main>', () => '</aside>' + cards + '</div></div></main>');
+  const result = parseHTML(html).document;
+  requireValue(result.querySelector('#review img') && result.querySelector('article#article') &&
+    names.every(n => result.querySelector('#post-' + n + ' p')?.textContent === posts[n]), 'missing_content');
+  return { digest: view.digest, html };
+}
+
 function copy(source, destination) {
   mkdirSync(path.dirname(destination), { recursive: true, mode: 0o700 });
   copyFileSync(source, destination);
@@ -235,7 +284,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const [major, minor] = process.versions.node.split('.').map(Number);
     requireValue(major > 20 || major === 20 && minor >= 19, 'unsupported_node');
     const raw = readFileSync(0);
-    requireValue(raw.length <= 256000, 'too_large');
+    requireValue(raw.length <= (mode === 'bundle' ? 3500000 : 256000), 'too_large');
     const data = JSON.parse(raw.toString('utf8'));
     if (mode === 'check') {
       const { createPublicKey } = await import('node:crypto');
@@ -246,6 +295,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const r = checkRelease(realpathSync(state), parent);
       console.log(JSON.stringify({ release: r.release, digest: r.digest, review: r.files['review.html'] }));
     } else if (mode === 'preview') console.log(JSON.stringify(preview(data)));
+    else if (mode === 'bundle') console.log(JSON.stringify(bundle(data)));
     else {
       requireValue(mode === 'stage', 'unknown_mode');
       const r = stage(data, state, parent);

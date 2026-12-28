@@ -4,7 +4,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { stage } from './blog-stage.mjs';
+import { bundle, stage } from './blog-stage.mjs';
 import { approvalBytes, revision } from './blog-content.mjs';
 import { root } from './blog.mjs';
 
@@ -27,6 +27,19 @@ try {
   writeFileSync(key, publicKey.export({ type: 'spki', format: 'pem' }));
   process.env.PTH_BLOG_PUBLIC_KEY = key;
   const first = packet(article);
+  const input = {
+    article: { ...article, status: 'draft' }, mode: 'pilot', slot: 'Стенд', cover: '/9j/2Q==',
+    posts: Object.fromEntries(['telegram', 'max', 'vk'].map(c => [c,
+      'Пример <test> & проверка\nЧитать полностью на сайте\n' + article.canonical +
+      '?utm_source=' + c + '&utm_medium=social&utm_campaign=pth_expertise_2020_04&utm_content=closed_test_note_v1']))
+  };
+  const attachment = bundle(input);
+  assert.equal(attachment.digest, first.approvedRevision);
+  assert.match(attachment.html, /&lt;test&gt;/);
+  assert.doesNotMatch(attachment.html, /href="https?:|<script/);
+  for (const vk of [input.posts.max, input.posts.vk.slice(0, -1), '']) {
+    assert.throws(() => bundle({ ...input, posts: { ...input.posts, vk } }), /invalid_post/);
+  }
   assert.throws(() => stage(first, root, '-'), /private_path/);
   assert.throws(() => stage(first, dir, '..'), /private_path/);
   assert.throws(() => stage({ ...first, article: { ...article, title: 'Edited' } }, dir, '-'));
