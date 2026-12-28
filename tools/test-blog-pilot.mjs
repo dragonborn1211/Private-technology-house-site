@@ -9,7 +9,7 @@ import { parseHTML } from 'linkedom';
 import { approvalBytes, renderMarkdown, revision, verifyPackage } from './blog-content.mjs';
 import { approved, articleLinks, blogEntries, blogRoutes, ledgerName, readJson, root } from './blog.mjs';
 import { prepareBuild, publish, rollback } from './blog-publish.mjs';
-import { routes } from './routes.mjs';
+import { fileOf, routes } from './routes.mjs';
 
 const tmp = mkdtempSync(path.join(tmpdir(), 'pth-pilot-')), copy = path.join(tmp, 'checkout');
 const external = process.argv[2];
@@ -22,7 +22,7 @@ const sample = {
   id: 'test-pilot', slug: 'test-pilot', title: 'Проверка формы', description: 'Синтетическая статья для проверки.',
   body: '## Шаги\n\nРаздел для теста со [ссылкой](/services).\n\n## Таблица\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n## Итоги\n\nУсловия.',
   category: 'Тест', publishedAt: '2026-01-02', updatedAt: '2026-01-02', seoTitle: 'Проверка формы | PTH',
-  seoDescription: 'Локальная проверка публикации синтетической статьи.', canonical: 'https://privatechouse.ru/blog/test-pilot/',
+  seoDescription: 'Локальная проверка публикации синтетической статьи.', canonical: 'https://privatechouse.ru/blog/test-pilot',
   status: 'published', version: 1, locale: 'ru', sources: [{ title: 'Пример', url: 'https://privatechouse.ru/services' }],
   related: ['/solutions/site-leads', '/work/tg-crm', '/bitrix24'],
 };
@@ -65,7 +65,7 @@ function stableRelease() {
       if (!active) continue;
       const item = links[0];
       assert.equal(item.getAttribute('href'), en ? '/en/blog/' : '/blog/', file);
-      assert.equal(item.textContent, en ? 'Articles' : 'Статьи', file);
+      assert.equal(item.textContent, en ? 'Blog' : 'Блог', file);
       assert.equal(item.previousElementSibling.textContent, en ? 'How we work' : 'Как работаем', file);
       assert.equal(item.hasAttribute('data-menu-link'), nav.classList.contains('menu-nav'), file);
     }
@@ -116,7 +116,7 @@ try {
   assert.deepEqual(blogRoutes(copy), ['/blog/', route]);
   assert.equal(approved(copy).length, 1);
   assert.equal(articleLinks(copy)[0].url, route);
-  const doc = parseHTML(contents(route.slice(1) + 'index.html')).document;
+  const doc = parseHTML(contents(fileOf(route))).document;
   assert.equal(doc.querySelectorAll('h1').length, 1);
   assert.equal(doc.querySelector('link[rel=canonical]').getAttribute('href'), packet.article.canonical);
   assert.equal(doc.querySelector('meta[property="og:type"]').content, 'article');
@@ -147,12 +147,12 @@ try {
   if (!external) {
     const en = { ...sample, locale: 'en', title: 'Form checks', description: 'Practice article.',
       body: '## Test\n\nCheck delivery.', category: 'Tests', seoTitle: 'Test form | PTH', seoDescription: 'Form test.',
-      canonical: 'https://privatechouse.ru/en/blog/test-pilot/', related: ['/en/bitrix24'] };
+      canonical: 'https://privatechouse.ru/en/blog/test-pilot', related: ['/en/bitrix24'] };
     const alt = send(packetFor(en));
     assert.equal(blogEntries(copy).length, 4);
     stableRelease();
     for (const entry of blogEntries(copy)) {
-      const page = parseHTML(contents(entry.url.slice(1) + 'index.html')).document;
+      const page = parseHTML(contents(fileOf(entry.url))).document;
       assert.equal(page.documentElement.lang, entry.locale);
       assert.equal(page.querySelectorAll('link[hreflang]').length, 3);
       assert(page.querySelector('link[href="https://privatechouse.ru' + entry.alternate + '"]'));

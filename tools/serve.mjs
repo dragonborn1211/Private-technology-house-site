@@ -7,6 +7,7 @@
 // больше байт; Cache-Control: no-cache (перепроверка при каждом заходе), а не no-store — с no-store браузер не кладёт
 // страницу в кэш «Назад» (bfcache).
 import { readFileSync } from 'node:fs';
+import { legacyArticles } from './public-url.mjs';
 import { fileOf, SITE } from './routes.mjs';
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
@@ -25,6 +26,7 @@ const publicFiles=new Set(['404.html','robots.txt','sitemap.xml','favicon.svg','
 for(const [,url] of readFileSync(path.join(root,'sitemap.xml'),'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)){
   if(url.startsWith(SITE+'/'))publicFiles.add(fileOf(new URL(url).pathname));
 }
+for (const [file, url] of legacyArticles) if (publicFiles.has(fileOf(url))) publicFiles.add(file);
 createServer(async (req, res) => {
   // кривая кодировка адреса (%zz) — 404, а не падение: исключение в async-обработчике роняло весь сервер, и проверки дальше
   // получали ERR_CONNECTION_REFUSED
@@ -35,7 +37,7 @@ createServer(async (req, res) => {
     res.writeHead(301, {Location:'/'+rel+'/'+new URL(req.url,'http://x').search}).end(); return;
   }
   if (rel.endsWith('/')) rel += 'index.html';
-  if (/^(?:en\/)?(?:(?:work|solutions)\/)?[\w-]+$/.test(rel)) rel += '.html';
+  if (/^(?:en\/)?(?:(?:work|solutions|blog)\/)?[\w-]+$/.test(rel)) rel += '.html';
   const file=path.resolve(root,rel);
   const allowed=publicFiles.has(rel) || /^(?:yandex_[a-f0-9]+\.html|[a-zA-Z0-9]{32}\.txt)$/.test(rel) ||
     /^assets\/(?:[\w-]+\/)*[\w.-]+\.(?:js|css|svg|jpe?g|png|woff2|webp|ico)$/.test(rel);

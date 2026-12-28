@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { SITE, routes } from './routes.mjs';
+import { legacyArticles } from './public-url.mjs';
 import { blogEntries } from './blog.mjs';
 import { versions } from './bump.mjs';
 import { changedUrls } from './indexnow.mjs';
@@ -20,11 +21,26 @@ assert(existsSync('.nojekyll'));
 assert(readFileSync('robots.txt','utf8').includes('Sitemap: '+SITE+'/sitemap.xml'));
 const paths=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
 assert.deepEqual(paths,registry.map(r=>SITE+r.url));
-const synthetic='<loc>'+SITE+'/blog/example/</loc>';
-assert.deepEqual(changedUrls(xml+synthetic,['index.html','en/index.html','en/work/istok.html','work/istok.html','solutions/voice-task.html','blog/example/index.html','work/istok.html','tools/secret.html','404.html','assets/site.css']),['/','/blog/example/','/en/','/en/work/istok','/solutions/voice-task','/work/istok'].map(x=>SITE+x));
+const synthetic='<loc>'+SITE+'/blog/example</loc>';
+assert.deepEqual(changedUrls(xml+synthetic,['index.html','en/index.html','en/work/istok.html','work/istok.html','solutions/voice-task.html','blog/example.html','work/istok.html','tools/secret.html','404.html','assets/site.css']),['/','/blog/example','/en/','/en/work/istok','/solutions/voice-task','/work/istok'].map(x=>SITE+x));
 assert.deepEqual(changedUrls(xml,[]),[]);
 const browser=await chromium.launch();
 try{
+ const redirects=await browser.newPage();
+ for (const [file,url] of legacyArticles) {
+  if(!paths.includes(SITE+url)) continue;
+  const old='/'+file.slice(0,-'index.html'.length);
+  assert(!paths.includes(SITE+old));
+  const html=await (await get(old)).text();
+  const doc=parseHTML(html).document;
+  assert.equal(doc.querySelector('link[rel=canonical]')?.href,SITE+url);
+  assert.match(doc.querySelector('meta[name=robots]')?.content||'',/noindex/i);
+  const suffix='?utm_source=telegram&utm_medium=social#section';
+  await redirects.goto(base+old+suffix,{waitUntil:'commit'});
+  await redirects.waitForURL(base+url+suffix,{timeout:8000});
+  assert.equal(await redirects.locator('link[rel=canonical]').getAttribute('href'),SITE+url);
+ }
+ await redirects.close();
  const page=await browser.newPage({javaScriptEnabled:false,viewport:{width:390,height:844}});
  await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():r.abort());
  const parsed=await page.evaluate(s=>{const d=new DOMParser().parseFromString(s,'application/xml');return [d.querySelectorAll('parsererror').length,[...d.getElementsByTagName('url')].map(e=>[e.getElementsByTagName('lastmod')[0].textContent,...[...e.getElementsByTagNameNS('http://www.w3.org/1999/xhtml','link')].map(a=>[a.getAttribute('hreflang'),a.getAttribute('href')])])]},xml);

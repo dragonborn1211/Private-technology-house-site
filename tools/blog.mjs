@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
 import { articlePath, basePath, escape, renderMarkdown, site, validate, verifyPackage } from './blog-content.mjs';
+import { fileOf, legacyArticles } from './public-url.mjs';
 import { buildEn } from './build-en.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -11,19 +12,19 @@ export const ledger = 'tools/blog-approved';
 export const ledgerName = a => a.id + '.' + a.locale + '.json';
 const studio = 'Private Technology House';
 const text = {
-  ru: { blog: 'Статьи', home: 'Главная', article: 'Статья', toc: 'Содержание', related: 'Также по теме',
+  ru: { blog: 'Блог', home: 'Главная', article: 'Статья', toc: 'Содержание', related: 'Также по теме',
     description: 'Практические материалы PTH о сайтах, приложениях, интеграциях и автоматизации бизнеса.',
-    sources: 'Источники', back: 'Все статьи', updated: 'Обновлено',
+    sources: 'Источники', back: 'Вернуться в блог', updated: 'Обновлено',
     work: ['Кейс', 'Кейсы'], service: ['Услуга', 'Услуги'], solution: ['Решение', 'Решения'],
-    intro: 'Объясняем, как работают технологии в бизнесе.', search: 'Поиск по статьям', read: 'Читать', topics: 'Рубрики',
+    intro: 'Объясняем, как работают технологии в бизнесе.', search: 'Поиск по блогу', read: 'Читать', topics: 'Рубрики',
     all: 'Все', reset: 'Сбросить', nothing: 'Статей не нашлось', showAll: 'Показать все статьи',
     tryAgain: 'Попробуйте другой запрос или выберите все рубрики.',
     crumbs: 'Навигационная цепочка', more: 'Продолжить чтение', minutes: 'мин. чтения', preview: 'Предпросмотр черновика' },
-  en: { blog: 'Articles', home: 'Home', article: 'Article', toc: 'Contents', related: 'More on this topic',
+  en: { blog: 'Blog', home: 'Home', article: 'Article', toc: 'Contents', related: 'More on this topic',
     description: 'Practical guides from PTH on websites, apps, integrations and business automation.',
-    sources: 'Sources', back: 'All articles', updated: 'Updated',
+    sources: 'Sources', back: 'Back to the blog', updated: 'Updated',
     work: ['Case study', 'Case studies'], service: ['Service', 'Services'], solution: ['Solution', 'Solutions'],
-    intro: 'How technology works in business, explained in plain language.', search: 'Search articles', read: 'Read', topics: 'Topics',
+    intro: 'How technology works in business, explained in plain language.', search: 'Search the blog', read: 'Read', topics: 'Topics',
     all: 'All', reset: 'Reset', nothing: 'No articles found', showAll: 'Show all articles',
     tryAgain: 'Try a different search or select all topics.',
     crumbs: 'Breadcrumbs', more: 'Keep reading', minutes: 'min read', preview: 'Draft preview' },
@@ -212,10 +213,12 @@ function resources(article, directory, siblings, catalog) {
     '<div><h2 class="mono">' + t[type][items.length > 1 ? 1 : 0] + '</h2>' + items.join('') + '</div>');
   const related = siblings.filter(a => a.id !== article.id &&
     (a.category === article.category || a.related.some(u => article.related.includes(u)))).slice(0, 3);
-  const links = related.map(a => '<li><a href="' + catalog + a.slug + '/">' + escape(a.title) + '</a></li>');
+  const links = related.map(a => '<li><a href="' + readerLink(catalog, a) + '">' + escape(a.title) + '</a></li>');
   const more = links.length ? '<aside class="blog-related-posts"><h2>' + t.related + '</h2><ul>' + links.join('') + '</ul></aside>' : '';
   return { sources, relatedPages: '<aside class="blog-related">' + pages.join('') + '</aside>' + more };
 }
+
+const readerLink = (catalog, a) => catalog === '/__blog-preview/' ? catalog + a.slug + '/' : articlePath(a);
 
 function catalogue(list, catalog, t) {
   const palette = ['#8ED8F8','#9FE5D1','#B7A6F2','#9CB6FA'];
@@ -236,7 +239,7 @@ function catalogue(list, catalog, t) {
     const color = palette[groups.indexOf(group) % palette.length];
     return `<li class="glass fr blog-card" data-category="${escape(group)}" data-index="${escape(index)}">
       <div class="blog-label"><span class="blog-topic" style="--topic:${color}">${escape(a.category)}</span>${facts(a, minutes, true)}</div>
-      <h2><a href="${catalog}${a.slug}/">${escape(a.title)}</a></h2>
+      <h2><a href="${readerLink(catalog, a)}">${escape(a.title)}</a></h2>
       <p>${escape(a.description)}</p><div class="blog-more mono" aria-hidden="true">${t.read} ${arrow}</div></li>`;
   }).join('');
   return `<header class="blog-head blog-intro"><div><h1>${t.blog} <span class="it">PTH</span></h1>
@@ -284,21 +287,41 @@ function write(file, value) {
 
 export function blogPages(version, directory = root) {
   const articles = approved(directory);
-  return new Map(entries(articles).map(({ url, locale }) => [url.slice(1) + 'index.html',
+  return new Map(entries(articles).map(({ url, locale }) => [fileOf(url),
     renderPage(version, articles, articles.find(a => articlePath(a) === url), false, locale, directory)]));
 }
 
+// GitHub Pages serves static files. Preserve campaign parameters and in-page anchors.
+export function legacyPages(pages) {
+  const aliases = new Map();
+  for (const [file, url] of legacyArticles) {
+    if (!pages.has(fileOf(url))) continue;
+    aliases.set(file, `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Статья переехала · PTH</title>
+<meta name="robots" content="noindex,follow">
+<link rel="canonical" href="${site}${url}">
+<script>location.replace('${url}' + location.search + location.hash)</script>
+<noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>
+</head><body><a href="${url}">Открыть статью</a></body></html>
+`);
+  }
+  return aliases;
+}
+
 export function buildBlog(version, directory = root) {
-  const pages = blogPages(version, directory);
+  const articles = blogPages(version, directory);
+  const pages = new Map([...articles, ...legacyPages(articles)]);
   for (const [file, html] of pages) write(path.join(directory, file), html);
   for (const base of ['blog', 'en/blog']) {
     const folder = path.join(directory, base);
     if (!existsSync(folder)) continue;
-    const sub = readdirSync(folder, { withFileTypes: true }).filter(x => x.isDirectory()).map(x => x.name + '/');
-    for (const part of ['', ...sub]) {
-      const file = base + '/' + part + 'index.html', full = path.join(directory, file);
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const file = base + '/' + entry.name + (entry.isDirectory() ? '/index.html' : '');
+      const full = path.join(directory, file);
+      if (!file.endsWith('.html')) continue;
       if (pages.has(file) || !existsSync(full)) continue;
-      if (!readFileSync(full, 'utf8').includes('/assets/blog.css?v=')) throw new Error('Unexpected non-generated blog page');
+      if (!legacyArticles.has(file) && !readFileSync(full, 'utf8').includes('/assets/blog.css?v=')) throw new Error('Unexpected non-generated blog page');
       unlinkSync(full);
     }
   }

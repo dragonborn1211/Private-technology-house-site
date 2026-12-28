@@ -19,7 +19,7 @@ const sample = {
   id: 'test-pilot', slug: 'test-pilot', title: 'Проверка формы', description: 'Синтетическая статья для проверки.',
   body: '## Шаги\n\nРаздел для теста со [ссылкой](/services).\n\n## Таблица\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n## Итоги\n\nУсловия.',
   category: 'Тест', publishedAt: '2026-01-02', updatedAt: '2026-01-02', seoTitle: 'Проверка формы | PTH',
-  seoDescription: 'Локальная проверка публикации синтетической статьи.', canonical: 'https://privatechouse.ru/blog/test-pilot/',
+  seoDescription: 'Локальная проверка публикации синтетической статьи.', canonical: 'https://privatechouse.ru/blog/test-pilot',
   status: 'draft', version: 1, locale: 'ru', sources: [{ title: 'Пример', url: 'https://privatechouse.ru/services' }],
   related: ['/solutions/site-leads', '/work/tg-crm', '/bitrix24'],
 };
@@ -44,10 +44,10 @@ const approved = path.join(copy, 'tools/blog-approved');
 rmSync(approved, { recursive: true, force: true });
 mkdirSync(approved);
 // Only synthetic content may be put in a test publication ledger. The original drafts stay private.
-const synthetic = { ...sample, id: 'browser', slug: 'browser', status: 'published', canonical: 'https://privatechouse.ru/blog/browser/' };
+const synthetic = { ...sample, id: 'browser', slug: 'browser', status: 'published', canonical: 'https://privatechouse.ru/blog/browser' };
 const alternate = { ...synthetic, locale: 'en', title: 'Checking a form', description: 'Private test.',
   category: 'Test', seoTitle: 'Testing forms | PTH', seoDescription: 'A practical test for a form.',
-  canonical: 'https://privatechouse.ru/en/blog/browser/', related: ['/en/bitrix24'],
+  canonical: 'https://privatechouse.ru/en/blog/browser', related: ['/en/bitrix24'],
   body: '## Steps\n\nTest.\n\n## Table\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n## Results\n\nTest only.' };
 for (const article of [synthetic, alternate]) {
   const packet = { schema: 'pth.blog.v2', destination: 'privatechouse.ru', article, approvedRevision: revision(article),
@@ -60,7 +60,7 @@ try {
   await once(server.stdout, 'data');
   assert.equal((await fetch(base + '/blog', { redirect: 'manual' })).headers.get('location'), '/blog/');
   assert.equal((await fetch(base + '/blog/')).status, 200);
-  assert.equal((await fetch(base + '/blog/' + draft.slug + '/')).status, 404);
+  assert.equal((await fetch(base + '/blog/' + draft.slug)).status, 404);
   assert.equal((await fetch(base + previewPath)).status, 401);
   assert.equal((await fetch(base + previewPath, { headers: { Authorization: 'Basic ' + Buffer.from('pth:invalid').toString('base64') } })).status, 401);
   const sitemap = await (await fetch(base + '/sitemap.xml')).text();
@@ -136,7 +136,7 @@ try {
             await page.waitForURL('**/#section-1');
             assert(await page.locator('#section-1').isVisible());
           }
-          await page.getByRole('link', { name: 'Все статьи' }).click();
+          await page.getByRole('link', { name: 'Вернуться в блог' }).click();
           // Returning to the catalog starts another navigation. Wait for the shared menu script.
           await page.waitForURL(base + '/__blog-preview/', { waitUntil: 'load' });
           assert.equal(new URL(page.url()).pathname, '/__blog-preview/');
@@ -159,14 +159,14 @@ try {
           assert(await page.locator('.blog-table').evaluate(el => el.scrollWidth >= el.clientWidth && getComputedStyle(el).overflowX === 'auto'));
           assert(await page.locator('.blog-table :is(th,td)').evaluateAll(cells => cells.every(cell => getComputedStyle(cell).overflowWrap === 'normal')));
           await page.locator('.hero-hdr [data-lang=en]').click();
-          await page.waitForURL('**/en/blog/browser/');
+          await page.waitForURL('**/en/blog/browser');
           assert.equal(await page.locator('h1').textContent(), alternate.title);
           await shot('published-en');
           await page.locator('.hero-hdr [data-lang=ru]').click();
-          await page.waitForURL('**/blog/browser/');
+          await page.waitForURL('**/blog/browser');
           await page.locator('main a[href="/solutions/site-leads"]').click();
           await page.waitForURL('**/solutions/site-leads');
-          assert(await page.locator('a[href="/blog/browser/"]').count());
+          assert(await page.locator('a[href="/blog/browser"]').count());
           const cta = page.locator('.solution-body .btn[data-tg]');
           await cta.waitFor({ state: 'visible' });
           assert.match(await cta.getAttribute('href'), /^https:\/\/t\.me\/.+\?text=/);
@@ -177,8 +177,8 @@ try {
           await cta.focus();
           await page.keyboard.press('Enter');
           assert.match(await cta.getAttribute('data-visited'), /подключить/i);
-          await page.locator('.reading a[href="/blog/browser/"]').first().click();
-          await page.waitForURL('**/blog/browser/');
+          await page.locator('.reading a[href="/blog/browser"]').first().click();
+          await page.waitForURL('**/blog/browser');
           assert.equal(await page.locator('h1').textContent(), synthetic.title);
           assert.deepEqual(errors, [], label + ' browser errors');
           await context.close();

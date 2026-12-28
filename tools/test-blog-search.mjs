@@ -27,7 +27,7 @@ const articles = Array.from({ length: 18 }, (_, index) => {
     title, description: index === 3 ? 'Пример чата LibreChat.' : 'Тестовый ответ ' + num + '.',
     body: '## ' + question + '\n\n' + (index === 6 ? 'Заказ' : 'Клиент') + ' ' + num + '. ' + (term || 'Проверка') + '.',
     publishedAt: '2026-01-01', updatedAt: '2026-01-01', seoTitle: title.slice(0, 60),
-    seoDescription: 'Локальная проверка ' + num + '.', canonical: 'https://privatechouse.ru/blog/' + slug + '/',
+    seoDescription: 'Локальная проверка ' + num + '.', canonical: 'https://privatechouse.ru/blog/' + slug,
     sources: [{ title: 'Пример источника', url: 'https://privatechouse.ru/services' }], related,
   };
 });
@@ -55,7 +55,7 @@ async function access(origin) {
     assert(!(await ok.text()).includes(secret));
   }
   assert.equal((await fetch(origin + catalog + 'missing/', auth(secret))).status, 404);
-  assert.equal((await fetch(origin + '/blog/' + articles[0].slug + '/')).status, 404);
+  assert.equal((await fetch(origin + '/blog/' + articles[0].slug)).status, 404);
   for (const url of ['/sitemap.xml', '/blog/']) {
     const body = await (await fetch(origin + url)).text();
     assert(!body.includes(catalog) && !body.includes(articles[0].slug), 'Draft in public ' + url);

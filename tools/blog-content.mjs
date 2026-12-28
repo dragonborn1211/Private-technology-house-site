@@ -10,7 +10,7 @@ export const fields = {
 };
 
 export const basePath = locale => locale === 'en' ? '/en/blog/' : '/blog/';
-export const articlePath = a => basePath(a.locale) + a.slug + '/';
+export const articlePath = a => basePath(a.locale) + a.slug;
 export const today = () => new Date().toISOString().slice(0, 10);
 
 function cleanString(value, limit, multiline = false) {
@@ -40,7 +40,7 @@ export function validate(article) {
         cleanString(value, limit, field === 'body');
     if (!valid) throw new Error('Invalid field: ' + field);
   }
-  if (!slugPattern.test(article.id) || !slugPattern.test(article.slug) ||
+  if (!slugPattern.test(article.id) || !slugPattern.test(article.slug) || article.slug === 'index' ||
       !['ru', 'en'].includes(article.locale) || article.canonical !== site + articlePath(article) ||
       !['draft', 'published'].includes(article.status)) throw new Error('Invalid identity, canonical or status');
   for (const value of [article.publishedAt, article.updatedAt]) {

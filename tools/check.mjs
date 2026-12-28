@@ -76,7 +76,7 @@ const fail = (msg) => { failed++; console.log('  ✗ ' + msg); };
 // 1. Запрещённые слова (юридическое требование, см. CLAUDE.md) — во всех файлах, которые уходят на сайт.
 //    Сам список не хранится в публичном репозитории: tools/forbidden.local.txt, по слову на строку, # — комментарий.
 const { blogPages, blogEntries, articleLinks } = await import('./blog.mjs');
-const { routes } = await import('./routes.mjs');
+const { routes, fileOf } = await import('./routes.mjs');
 const registry = routes(blogEntries());
 const blogInMenu = registry.some(r=>r.url==='/blog/');
 const siteFiles = [...new Set([...registry.map(r=>r.file), ...readdirSync(root).filter(f=>/\.html$/.test(f)), 'sitemap.xml','robots.txt',
@@ -94,7 +94,9 @@ else {
 // Generated public blog pages must match the signed ledger and current templates.
 {
   const {versions} = await import('./bump.mjs');
-  const expected = blogPages(versions()['blog.css']);
+  const { legacyPages } = await import('./blog.mjs');
+  const pages = blogPages(versions()['blog.css']);
+  const expected = new Map([...pages, ...legacyPages(pages)]);
   const actual = ['blog','en/blog'].flatMap(dir=>existsSync(path.join(root,dir)) ?
     readdirSync(path.join(root,dir),{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
       .map(f=>path.relative(root,path.join(f.parentPath,f.name)).replaceAll(path.sep,'/')):[]);
@@ -104,8 +106,8 @@ else {
   }
   const sitemapText = readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   const routes = [...sitemapText.matchAll(/<loc>https:\/\/privatechouse\.ru\/((?:en\/)?blog\/[^<]*)<\/loc>/g)]
-    .map(match => match[1] + 'index.html');
-  if (new Set(routes).size !== routes.length || routes.length !== expected.size || routes.some(route => !expected.has(route))) {
+    .map(match => fileOf('/' + match[1]));
+  if (new Set(routes).size !== routes.length || routes.length !== pages.size || routes.some(route => !pages.has(route))) {
     fail('sitemap.xml: адреса блога не совпадают с подписанным реестром');
   }
 }
@@ -304,7 +306,7 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     if (!/Сайты, интеграции ?и автоматизация/.test(lx.h1)) bad.push(`H1 «${lx.h1}»`);
     if (!lx.nbsp) bad.push('в H1 нет неразрывных пробелов');
     if (lx.trust !== 3) bad.push(`строка доверия: пунктов ${lx.trust}`);
-    if (lx.nav !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Статьи':''))) bad.push(`меню: ${lx.nav}`);
+    if (lx.nav !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Блог':''))) bad.push(`меню: ${lx.nav}`);
     if (lx.name !== 'Холодный расчёт' || lx.aria !== 'Хрустальный ферзь') bad.push(`подпись панели «${lx.name}», aria-label «${lx.aria}»`);
     if (bad.length) fail('шапка и первый экран: ' + bad.join('; '));
     else console.log('  ✓ ссылки и тексты: Telegram → t.me/dragonborne0, нет href="#", H1, строка доверия, меню, подпись панели');
@@ -804,7 +806,7 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
       const body = body0.replace(/<div class="sm-pop"[\s\S]*?class="sm-all">[^<]*<\/a><\/div>/, '').replace(/<div class="menu-sv">[\s\S]*?<\/div>/, '');
       const as = [...body.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)];
       const got = as.map((m) => m[1]).join(','), names = as.map((m) => m[3]).join(','), cur = as.findIndex((m) => /aria-current="page"/.test(m[2]));
-      if (got !== [...MENU[f], ...(blogInMenu?['/blog/']:[])].join(',') || names !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Статьи':''))) bad.push(`${f} ${kind}: ${names} → ${got}`);
+      if (got !== [...MENU[f], ...(blogInMenu?['/blog/']:[])].join(',') || names !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Блог':''))) bad.push(`${f} ${kind}: ${names} → ${got}`);
       if (cur !== (f in CUR ? CUR[f] : -1)) bad.push(`${f} ${kind}: текущий пункт ${cur}`);
     }
     for (const w of ['flow-lock', 'Поток', 'Сетевой сервис', 'data-hidden-section="integrations"']) if (src[f].includes(w)) bad.push(`${f}: «${w}»`);

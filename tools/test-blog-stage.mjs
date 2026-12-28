@@ -16,7 +16,7 @@ const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const article = {
   id: 'closed-test', slug: 'closed-test', locale: 'ru', version: 1, status: 'published',
   title: 'Закрытая сборка', description: 'Проверяем сборку.', category: 'Тест',
-  canonical: 'https://privatechouse.ru/blog/closed-test/', publishedAt: '2020-04-04', updatedAt: '2020-04-04',
+  canonical: 'https://privatechouse.ru/blog/closed-test', publishedAt: '2020-04-04', updatedAt: '2020-04-04',
   body: '## Результат\n\nТолько локальная проверка.', related: ['/automation'],
   sources: [{ title: 'Ссылка', url: 'https://example.org/' }],
   seoTitle: 'Закрытая проверка | PTH', seoDescription: 'Проверка передачи синтетического материала.',
@@ -79,7 +79,7 @@ try {
   const review = readFileSync(file('review.html'), 'utf8');
   withoutCover(review);
   withoutCover(readFileSync(file('blog/index.html'), 'utf8'));
-  withoutCover(readFileSync(file('blog/' + article.slug + '/index.html'), 'utf8'));
+  withoutCover(readFileSync(file('blog/' + article.slug + '.html'), 'utf8'));
   assert.match(review, /noindex/);
   assert.doesNotMatch(review, /<script|<iframe|href="(?!#)/);
   assert.ok(JSON.parse(readFileSync(file('changes.json'))).urls.includes(article.canonical));

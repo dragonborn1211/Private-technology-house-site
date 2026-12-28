@@ -47,12 +47,24 @@ export function casePages(catalogHtml, lang) {
         ).join(', '));
       }
     }
-    // У панели и самостоятельного документа разные доступные ширины кадра.
-    for (const shot of article.querySelectorAll('.cp-shot > img[srcset]')) {
-      shot.setAttribute('sizes', '(max-width: 910px) 90vw, 820px');
+    // В самостоятельном кейсе схема или кадр проекта стоят рядом с описанием.
+    // На телефоне схема идёт после вводного абзаца, перед историей работы.
+    const diagram = article.querySelector(':scope > .cp-win');
+    const shot = article.querySelector(':scope > .cp-shot');
+    if (diagram || shot) {
+      const intro = document.createElement('div');
+      intro.className = 'case-overview';
+      intro.append(article.querySelector('.cp-k'), article.querySelector('.cp-lead'), diagram || shot,
+        article.querySelector(diagram ? '.cp-story' : '.cp-go'));
+      article.prepend(intro);
+    }
+    for (const image of article.querySelectorAll('.cp-shot > img[srcset]')) {
+      image.setAttribute('sizes', image.parentElement === shot
+        ? '(max-width: 980px) 90vw, (max-width: 1440px) 43vw, 620px'
+        : '(max-width: 980px) 90vw, (max-width: 1440px) 57vw, 820px');
     }
     for (const image of article.querySelectorAll('.cp-feat img[srcset]')) {
-      image.setAttribute('sizes', '(max-width: 760px) 90vw, 330px');
+      image.setAttribute('sizes', '(max-width: 760px) 90vw, (max-width: 980px) 36vw, (max-width: 1440px) 29vw, 400px');
     }
     // Вместо пустого холста без JS показываем ту же последовательность в тексте.
     for (const diagram of article.querySelectorAll('.cp-win[aria-label]')) {

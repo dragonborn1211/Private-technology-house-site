@@ -228,3 +228,69 @@
   // полоса скрыта до первой прокрутки, и show() меряет её сам. Замер здесь раскладывал всю страницу посреди её загрузки
   // (0.1–0.15 с при CPU ×4), а сразу за ним движок снимает .pt-boot — и раскладка считалась заново
 })();
+
+// Дымный след общий для страниц с движком и для чтения. Отрисовку вызывает хозяин кадра:
+// engine.js вместе с частицами либо blog.js только во время движения и затухания.
+window.PTSmoke = function (smk) {
+  var sctx = smk && smk.getContext('2d');
+  if (!sctx) return null;
+  var SMK = 520, sX = new Float32Array(SMK), sY = new Float32Array(SMK), sVX = new Float32Array(SMK), sVY = new Float32Array(SMK), sL = new Float32Array(SMK), sM = new Float32Array(SMK), sC = new Float32Array(SMK), sI = 0, lastPX = null, lastPY = null;
+  var SPR = [], smokeLive = false;
+  function resize(w, h) {
+    smk.width = Math.ceil(w * 0.5); smk.height = Math.ceil(h * 0.5); smokeLive = false;
+  }
+  function clear() {
+    sL.fill(0); sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, smk.width, smk.height);
+    smk.style.visibility = 'hidden'; smokeLive = false;
+  }
+  function leave() { lastPX = lastPY = null; }
+  function emit(x, y, dx, dy) {
+    var i = sI; sI = (sI + 1) % SMK;
+    sX[i] = x + (Math.random() - 0.5) * 4; sY[i] = y + (Math.random() - 0.5) * 4;
+    sVX[i] = dx * 0.02 + (Math.random() - 0.5) * 0.6; sVY[i] = dy * 0.02 + (Math.random() - 0.5) * 0.6 - 0.15;
+    sM[i] = sL[i] = 1.1 + Math.random() * 0.7; sC[i] = (performance.now() / 2600) % 1;
+  }
+  function move(e, lite) {
+    if (lastPX != null) {
+      var dx = e.clientX - lastPX, dy = e.clientY - lastPY, d = Math.sqrt(dx * dx + dy * dy), n = Math.min(14, Math.floor(d / 3));
+      if (!lite && n) { if (!SPR.length) makeSprites(); for (var k = 1; k <= n; k++) emit(lastPX + dx * k / n, lastPY + dy * k / n, dx, dy); }
+      if (n) { lastPX = e.clientX; lastPY = e.clientY; }
+    } else { lastPX = e.clientX; lastPY = e.clientY; }
+  }
+  function makeSprites() {
+    for (var h = 0; h < 36; h++) {
+      var SP = [[70, 190, 255], [92, 124, 255], [168, 112, 255], [72, 222, 196]];
+      var t = h / 36 * SP.length, i0 = Math.floor(t) % SP.length, i1 = (i0 + 1) % SP.length, u = t - Math.floor(t), a = SP[i0], b = SP[i1];
+      var rgb = Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u);
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      var x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.35, 'rgba(' + rgb + ',0.5)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+      x.fillStyle = gr; x.fillRect(0, 0, 64, 64); SPR.push(cv);
+    }
+  }
+  function drawSmoke(dt, f, mob) {
+    if (!SPR.length) return false;
+    if (smokeLive) { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1; sctx.clearRect(0, 0, smk.width, smk.height); }
+    // след сделан тише (было 0.05 / 0.032): меньше движения под текстом
+    var any = false, damp = Math.pow(0.955, f), base = mob ? 0.035 : 0.022;
+    sctx.setTransform(0.5, 0, 0, 0.5, 0, 0); sctx.globalCompositeOperation = 'lighter';
+    for (var j = 0; j < SMK; j++) {
+      if (sL[j] <= 0) continue;
+      sL[j] -= dt;
+      if (sL[j] <= 0) continue;
+      any = true;
+      sVX[j] = sVX[j] * damp + (Math.random() - 0.5) * 0.14 * f; sVY[j] = sVY[j] * damp - 0.012 * f + (Math.random() - 0.5) * 0.1 * f;
+      sX[j] += sVX[j] * f; sY[j] += sVY[j] * f;
+      var u = sL[j] / sM[j], age = sM[j] - sL[j], r = 14 + (1 - u) * 52, hue = (sC[j] + age * 0.35) % 1;
+      sctx.globalAlpha = Math.pow(u, 1.3) * base;
+      sctx.drawImage(SPR[(hue * SPR.length) | 0], sX[j] - r, sY[j] - r, r * 2, r * 2);
+    }
+    sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over';
+    // пустой холст следа прячем: полноэкранный слой под стеклянными карточками заставлял видеокарту заново размывать их
+    // фон при прокрутке, даже когда следа нет
+    if (any !== smokeLive) smk.style.visibility = any ? '' : 'hidden';
+    smokeLive = any;
+    return any;
+  }
+  return { capacity: SMK, resize: resize, clear: clear, leave: leave, move: move, draw: drawSmoke };
+};

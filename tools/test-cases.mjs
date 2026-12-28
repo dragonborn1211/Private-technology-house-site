@@ -160,6 +160,23 @@ async function journey(browser, lang, width, reducedMotion) {
     assert.equal(await page.locator('[data-cp]').count(), 0);
     await page.locator('.case-document a[href="' + base + 'cases"]').click();
     await page.waitForURL(origin + base + 'cases');
+    // Проверяем фактическую отрисовку, а не только наличие canvas в DOM.
+    // Во время вступления страницу не прокручиваем: пропуск анимации тоже будит сцену.
+    await page.goto(origin + base + 'work/tg-crm?intro=' + (width === 390 ? 'fast' : 'full'));
+    await page.waitForFunction(() => {
+      const cv = document.querySelector('.case-document canvas[data-flow]');
+      if (!cv || !cv.closest('.s-done')) return false;
+      const pixels = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      return pixels.some((channel, i) => i % 4 === 3 && channel > 0);
+    }, null, {polling:250, timeout:15000});
+    const layout = await page.evaluate(() => {
+      const box = selector => document.querySelector(selector).getBoundingClientRect();
+      const main = box('main'), header = box('.hero-hdr'), lead = box('.case-document .cp-lead'), diagram = box('.case-document .cp-win');
+      return {aligned:Math.abs(main.left-header.left)<1 && Math.abs(main.right-header.right)<1,
+        fits:diagram.right<=main.right+1 && diagram.left>=main.left-1,
+        sideBySide:diagram.left>=lead.right, stacked:diagram.top>=lead.bottom};
+    });
+    assert(layout.aligned && layout.fits && (width === 390 ? layout.stacked : layout.sideBySide), name + ' work layout');
     assert.deepEqual(errors, [], name);
     console.log(name, 'passed');
   } catch (error) {

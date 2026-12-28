@@ -1,6 +1,51 @@
-/* На самостоятельной странице сохраняем ритм панели без её подложки и собственной прокрутки. */
-.case-document{overflow-wrap:anywhere}
+/* Только прямые страницы /work/. Сетка совпадает с шапкой и блоком статей. */
+.detail-body{max-width:none}
+.detail-body h1{width:fit-content;margin:24px 0 clamp(28px,3vw,46px);text-wrap:balance}
+@supports (background-clip:text){
+  /* Градиенту нужен запас под нижние выносные элементы Manrope (g, у, р). */
+  .detail-body h1{padding-bottom:.18em;margin-bottom:calc(clamp(28px,3vw,46px) - .18em);background:linear-gradient(100deg,#EEF3F6 30%,#8ED8F8 60%,#B7A6F2 83%,#9FE5D1);background-clip:text;color:transparent}
+}
+@media (forced-colors:active){.detail-body h1{background:none;color:CanvasText}}
+.case-document{--case-gap:clamp(36px,5vw,76px);overflow-wrap:anywhere}
+.case-document .cp-k,.case-document .cp-lab{font-size:13px;letter-spacing:.11em}
+.case-document .cp-k::before,.case-document .sv-go svg{flex:none}
+.case-document .cp-lead{font-size:clamp(18px,1.5vw,22px);line-height:1.55;color:#DCE7EE;text-wrap:pretty}
+.case-document .cp-lab{color:#8FAEC0}
+.case-document .is-now .cp-lab{color:var(--tc)}
+.case-document .cp-st p + p{margin-top:14px}
+.case-document > :is(.cp-sec,.cp-story){margin-top:var(--case-gap)}
+.case-document > .cp-sec > .cp-lab{margin:0 0 18px;font:500 clamp(24px,2.4vw,36px)/1.2 Manrope,'Manrope fb',sans-serif;letter-spacing:-.03em;text-transform:none;color:#EEF3F6}
+.case-document .cp-sec > .cp-shot:first-of-type{margin-top:0}
+.case-document .cp-sec > p:not([class]){margin:0;font-size:16px;line-height:1.7;color:#BCD3DE}
+.case-document .cp-sec > p + p:not([class]){margin-top:14px}
+.case-document .cp-phone{right:0}
+.case-document .istok-screens{max-width:620px}
 .case-document .cp-feat h3{margin:10px 0 8px;font-size:19px;font-weight:500;letter-spacing:-.01em;color:#EEF3F6}
-.case-document .cp-sec > p:not([class]){font-size:16px;line-height:1.7;color:#BCD3DE}
-.case-document .cp-cta .btn{min-height:52px;height:auto;padding-block:12px}
-.case-document .sv-go{white-space:normal}
+.case-document .cp-cta{padding-top:32px;border-top:1px solid rgba(188,211,222,.16)}
+.case-document .cp-cta .btn{height:auto;padding-block:12px;white-space:normal}
+.case-document .cp-svc{gap:4px 28px;margin-top:18px}
+.case-document .cp-svc + .cp-svc{margin-top:6px}
+.pt .case-document .sv-go,.pt .reading .sv-go{margin:0;white-space:normal;line-height:1.5}
+.reading{gap:4px}
+.reading .obj-h{margin-bottom:10px}
+@media (min-width:981px){
+  .case-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--case-gap);grid-template-rows:auto auto 1fr}
+  .case-overview > :is(.cp-win,.cp-shot,noscript){grid-area:1/2/4/3;width:100%;margin:0;align-self:start}
+  .case-overview .cp-win{aspect-ratio:4/3;border-radius:26px}
+  .case-document > .cp-story{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--case-gap);padding:0}
+  .case-document > .cp-story::before{display:none}
+  .case-document > .cp-story .cp-st{margin:0;padding-left:22px}
+  .case-document > .cp-story .cp-st::before{left:0;top:4px}
+  .case-document > .cp-story .cp-st:only-child{grid-column:1/-1;max-width:820px}
+  .case-document > .cp-sec{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);column-gap:var(--case-gap)}
+  .case-document > .cp-sec > :not(.cp-lab){grid-column:2}
+  .case-document .cp-sec > .cp-lab{margin:0}
+  .case-document .cp-sec > .cp-shot{min-width:0}
+}
+@media (max-width:760px){
+  .detail-body{margin-top:26px}
+  .detail-body h1{font-size:clamp(32px,9vw,40px);line-height:1.13}
+  .case-document .cp-k,.case-document .cp-lab{font-size:12px}
+  .case-document .cp-cta .btn{width:100%;padding-inline:18px}
+  .case-document .cp-win{width:100%;min-height:230px}
+}

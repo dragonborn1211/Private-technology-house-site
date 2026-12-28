@@ -9,8 +9,8 @@ export function prepare(html, url, articles) {
   const active=articles.some(a=>a.locale===locale);
   // Only own the link immediately after Process, including its leading line break.
   // Process itself has aria-current="page". Keep all surrounding whitespace unchanged on rebuilds.
-  const menu=/(<a href="(?:\/(?:en\/)?)?process"[^>]*>(?:Как работаем|How we work)<\/a>)(?:\s*<a href="\/(?:en\/)?blog\/"[^>]*>(?:Статьи|Articles)<\/a>)*/g;
-  html=html.replace(menu,(_,m)=>active?m+'\n<a href="'+blog+'"'+(m.includes('data-menu-link')?' data-menu-link':'')+'>'+(en?'Articles':'Статьи')+'</a>':m)
+  const menu=/(<a href="(?:\/(?:en\/)?)?process"[^>]*>(?:Как работаем|How we work)<\/a>)(?:\s*<a href="\/(?:en\/)?blog\/"[^>]*>(?:Блог|Blog|Статьи|Articles)<\/a>)*/g;
+  html=html.replace(menu,(_,m)=>active?m+'\n<a href="'+blog+'"'+(m.includes('data-menu-link')?' data-menu-link':'')+'>'+(en?'Blog':'Блог')+'</a>':m)
     .replace(/<!--reading-->[\s\S]*?<!--\/reading-->/g,'')
     .replace(/<div class="wrap reading">[\s\S]*?<\/div>/g,'');
   const more=reading(articles,url);

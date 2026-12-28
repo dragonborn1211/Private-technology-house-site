@@ -28,7 +28,7 @@ export function dataTag(node) {
 export function reading(articles,url) {
   const related=articles.filter(a=>a.related.includes(url));
   if(!related.length) return '';
-  return '<div class="wrap reading"><h2 class="obj-h">'+(url.startsWith('/en/')?'Further reading':'Статьи по теме')+'</h2>'+
+  return '<div class="wrap reading"><h2 class="obj-h">'+(url.startsWith('/en/')?'From the blog':'По теме в блоге')+'</h2>'+
     related.map(a=>'<a class="sv-go" href="'+esc(a.url)+'">'+esc(a.title)+' →</a>').join('')+'</div>';
 }
 function solutionPages(html,lang) {

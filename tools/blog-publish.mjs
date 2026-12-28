@@ -18,7 +18,7 @@ function outside(a, b) {
   return rel.split(path.sep)[0] === '..' || path.isAbsolute(rel);
 }
 const fail = code => { throw Object.assign(new Error(code), { code }); };
-const validFile = name => /^(?:(?:en\/)?(?:(?:work|solutions)\/)?[\w-]+\.html|(?:en\/)?blog\/(?:[a-z0-9-]+\/)?index\.html|sitemap\.xml|tools\/blog-approved\/[a-z0-9-]+\.(?:ru|en)\.json)$/.test(name);
+const validFile = name => /^(?:(?:en\/)?(?:(?:work|solutions)\/)?[\w-]+\.html|(?:en\/)?blog\/(?:[a-z0-9-]+|[a-z0-9-]+\/index)\.html|sitemap\.xml|tools\/blog-approved\/[a-z0-9-]+\.(?:ru|en)\.json)$/.test(name);
 
 function copyTree(from, to, select, prefix = '') {
   for (const entry of readdirSync(path.join(from, prefix), { withFileTypes: true })) {

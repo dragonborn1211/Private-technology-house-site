@@ -11,7 +11,7 @@ const fixture = {
   publishedAt:'2020-03-01', updatedAt:'2020-03-01', status:'published',
   seoTitle:'Fixture', seoDescription:'Test only', category:'Test',
   sources:[{title:'Reference',url:'https://example.org/'}],
-  related:['/automation'], canonical:'https://privatechouse.ru/blog/contract-example/'
+  related:['/automation'], canonical:'https://privatechouse.ru/blog/contract-example'
 };
 const packet = article => ({
   destination:'privatechouse.ru', schema:'pth.blog.v2', article, approvedRevision:revision(article),

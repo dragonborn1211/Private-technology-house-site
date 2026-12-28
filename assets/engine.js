@@ -51,8 +51,7 @@
       var JN = new Float32Array(8192);
       for (var jq = 0; jq < 8192; jq++) JN[jq] = Math.random() - 0.5;
       var prog = null, buf = null, U = {};
-      var SMK = 520, sX = new Float32Array(SMK), sY = new Float32Array(SMK), sVX = new Float32Array(SMK), sVY = new Float32Array(SMK), sL = new Float32Array(SMK), sM = new Float32Array(SMK), sC = new Float32Array(SMK), sI = 0, lastPX = null, lastPY = null;
-      var smk = root.querySelector('[data-pt-smoke]'), sctx = smk ? smk.getContext('2d') : null, SPR = [], smokeLive = false;
+      var smoke = window.PTSmoke && window.PTSmoke(root.querySelector('[data-pt-smoke]'));
       var sites = Array.prototype.slice.call(root.querySelectorAll('.site-view iframe')), scenes = [];
       // язык: ссылки RU / EN в шапке и луч, который проходит экран при смене языка
       var langLinks = Array.prototype.slice.call(root.querySelectorAll('[data-lang]')), beamEl = root.querySelector('[data-lang-beam]');
@@ -933,7 +932,7 @@
         if (c2) c2.setTransform(dpr, 0, 0, dpr, 0, 0);
         if (!N) alloc();
         if (gl && buf) { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, BUF.byteLength, gl.DYNAMIC_DRAW); }
-        if (smk) { smk.width = Math.ceil(W * 0.5); smk.height = Math.ceil(VH * 0.5); smokeLive = false; }
+        if (smoke) smoke.resize(W, VH);
         fitSites();
         if (!sro) for (var si = 0; si < scenes.length; si++) scenes[si].resize();
       }
@@ -1027,7 +1026,7 @@
       function setLite(n) {
         liteAt = performance.now();
         lite = n; root.classList.toggle('pt-lite', n >= 1);
-        if (n >= 1 && sctx) { sL.fill(0); sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, smk.width, smk.height); smokeLive = false; }
+        if (n >= 1 && smoke) smoke.clear();
         // уровень 2: частицы и сцены — в 1× (layout сам перемеряет сцены, только если нет ResizeObserver)
         if (n >= 2 && dprCap !== 1) {
           dprCap = 1; env.low = true;
@@ -1093,7 +1092,7 @@
         // После последнего переноса TP у всех точек сборки нулевые скорость и альфа.
         // В покое обрабатываем только хвост AMB. При сдвиге страницы нужны и скрытые точки.
         if (settledAt && now >= settledAt) { dustOnly = true; settledAt = 0; }
-        drawSmoke(dt, f);
+        if (smoke) smoke.draw(dt, f, mob);
         wakeNext();
         tickScenes(dt);
         if (n >= 0) render(n);
@@ -1115,7 +1114,7 @@
         var offset = 0, offsets = types.map(function (Type, i) {
           var unit = Type.BYTES_PER_ELEMENT, start = Math.ceil(offset / unit) * unit;
           sizes[i] *= N;
-          if (i === sizes.length - 1) sizes[i] += 7 * SMK;
+          if (i === sizes.length - 1 && smoke) sizes[i] += 7 * smoke.capacity;
           offset = start + unit * sizes[i]; return start;
         });
         var buf = new ArrayBuffer(offset);
@@ -1244,40 +1243,6 @@
           B[b + 5] = (lt ? Math.min(0.9, A_[i] * (1 + 1.4 * lt)) : A_[i]) * cz; B[b + 6] = lt ? SZ_[i] * (1 + 0.25 * lt) : SZ_[i];
         }
         return n;
-      }
-      function makeSprites() {
-        for (var h = 0; h < 36; h++) {
-          var SP = [[70, 190, 255], [92, 124, 255], [168, 112, 255], [72, 222, 196]];
-          var t = h / 36 * SP.length, i0 = Math.floor(t) % SP.length, i1 = (i0 + 1) % SP.length, u = t - Math.floor(t), a = SP[i0], b = SP[i1];
-          var rgb = Math.round(a[0] + (b[0] - a[0]) * u) + ',' + Math.round(a[1] + (b[1] - a[1]) * u) + ',' + Math.round(a[2] + (b[2] - a[2]) * u);
-          var cv = document.createElement('canvas'); cv.width = cv.height = 64;
-          var x = cv.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-          gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.35, 'rgba(' + rgb + ',0.5)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
-          x.fillStyle = gr; x.fillRect(0, 0, 64, 64); SPR.push(cv);
-        }
-      }
-      function drawSmoke(dt, f) {
-        if (!sctx || !SPR.length) return;
-        if (smokeLive) { sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.globalAlpha = 1; sctx.clearRect(0, 0, smk.width, smk.height); }
-        // след сделан тише (было 0.05 / 0.032): меньше движения под текстом
-        var any = false, damp = Math.pow(0.955, f), base = mob ? 0.035 : 0.022;
-        sctx.setTransform(0.5, 0, 0, 0.5, 0, 0); sctx.globalCompositeOperation = 'lighter';
-        for (var j = 0; j < SMK; j++) {
-          if (sL[j] <= 0) continue;
-          sL[j] -= dt;
-          if (sL[j] <= 0) continue;
-          any = true;
-          sVX[j] = sVX[j] * damp + (Math.random() - 0.5) * 0.14 * f; sVY[j] = sVY[j] * damp - 0.012 * f + (Math.random() - 0.5) * 0.1 * f;
-          sX[j] += sVX[j] * f; sY[j] += sVY[j] * f;
-          var u = sL[j] / sM[j], age = sM[j] - sL[j], r = 14 + (1 - u) * 52, hue = (sC[j] + age * 0.35) % 1;
-          sctx.globalAlpha = Math.pow(u, 1.3) * base;
-          sctx.drawImage(SPR[(hue * SPR.length) | 0], sX[j] - r, sY[j] - r, r * 2, r * 2);
-        }
-        sctx.globalAlpha = 1; sctx.globalCompositeOperation = 'source-over';
-        // пустой холст следа прячем: полноэкранный слой под стеклянными карточками заставлял видеокарту заново размывать их
-        // фон при прокрутке, даже когда следа нет
-        if (any !== smokeLive) smk.style.visibility = any ? '' : 'hidden';
-        smokeLive = any;
       }
       // el — только превью этой секции (сборка); без el — все (ресайз). Сначала все замеры, потом все записи: чередование
       // «замер, запись» пересчитывало страницу на каждом превью (до 45 мс в финале сборки на слабом устройстве)
@@ -1466,7 +1431,7 @@
           objStart(false);
           pultSkip(true); log(s, '✓ ready');
           atRun(FAST_LD + 0.15, function () { phFade(BLD); });
-          atRun(FAST_LD + 0.35, function () { s.state = 'done'; setProg(); secDone(s.el); finish(s); });
+          atRun(FAST_LD + 0.35, function () { s.state = 'done'; setProg(); wakeSites(s.el); finish(s); });
           atRun(FAST_LD + 1.2, function () { root.classList.remove('pt-sweep'); if (beamEl) beamEl.classList.remove('run'); });
         });
       }
@@ -1476,7 +1441,8 @@
         var o = replay ? -0.6 : 0, K = replay ? PRESENT_K : HERO_K, LD = LINE * K;
         if (!replay) { burst(); log(s, 'boot · ' + fmtN() + ' particles'); probeStart(K); }
         atRun((0.6 + o) * K, function () { root.classList.add('g-on'); log(s, '01 · grid.init(12)'); prepGate(s, 'geo', function () { phGrid(s, BLD, false); prepAhead(s, 'gl'); }); });
-        function done() { setStage(s, 'done'); s.state = 'done'; phFade(BLD); if (replay) heroReplay(); else objStart(false); if (!replay && !pultShown) pultLater(); log(s, '✓ ready'); setProg(); secDone(s.el); }
+        // На самостоятельной странице кейса схема находится прямо в первом экране.
+        function done() { setStage(s, 'done'); s.state = 'done'; phFade(BLD); if (replay) heroReplay(); else objStart(false); if (!replay && !pultShown) pultLater(); log(s, '✓ ready'); setProg(); wakeSites(s.el); }
         // объект — на стадии рамок, когда линия прошла середину экрана и рамка панели уже нарисована (TASK-review.md 1.3)
         function objGo() { if (replay) return; s.el.classList.add('obj-go'); objStart(false); }
         if (INTRO_LINES) {
@@ -1750,23 +1716,13 @@
         e.preventDefault();
         setLang(lang);
       }
-      function emit(x, y, dx, dy) {
-        var i = sI; sI = (sI + 1) % SMK;
-        sX[i] = x + (Math.random() - 0.5) * 4; sY[i] = y + (Math.random() - 0.5) * 4;
-        sVX[i] = dx * 0.02 + (Math.random() - 0.5) * 0.6; sVY[i] = dy * 0.02 + (Math.random() - 0.5) * 0.6 - 0.15;
-        sM[i] = sL[i] = 1.1 + Math.random() * 0.7; sC[i] = (performance.now() / 2600) % 1;
-      }
       function onMove(e) {
         mouse.cx = e.clientX; mouse.cy = e.clientY;
         if (rm) return;
-        if (lastPX != null) {
-          var dx = e.clientX - lastPX, dy = e.clientY - lastPY, d = Math.sqrt(dx * dx + dy * dy), n = Math.min(14, Math.floor(d / 3));
-          if (!lite && n) { if (!SPR.length) makeSprites(); for (var k = 1; k <= n; k++) emit(lastPX + dx * k / n, lastPY + dy * k / n, dx, dy); }
-          if (n) { lastPX = e.clientX; lastPY = e.clientY; }
-        } else { lastPX = e.clientX; lastPY = e.clientY; }
+        if (smoke) smoke.move(e, lite);
         start();
       }
-      function onOut(e) { if (!e.relatedTarget) { mouse.cx = -1e5; mouse.cy = -1e5; lastPX = lastPY = null; } }
+      function onOut(e) { if (!e.relatedTarget) { mouse.cx = -1e5; mouse.cy = -1e5; if (smoke) smoke.leave(); } }
       function reapply() { if (cur && running === cur.s) { measure(cur.s); cur.f(cur.s, cur.idx, true); } }
       // Телефон: при прокрутке браузер прячет и показывает адресную строку — меняется только высота окна, а раскладка страницы
       // та же (vh считается от большого окна). Раньше каждый такой resize сбрасывал замеры всех секций, пересоздавал холсты и
