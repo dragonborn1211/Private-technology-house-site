@@ -5,8 +5,8 @@
 // странице прокручивают нативно, модуль только подхватывает их позицию. При prefers-reduced-motion вся прокрутка
 // нативная.
 //
-// По прибытии к якорю — отклик на цели (arrive, TASK-clarity.md, B1.2): рамка цели на 1.1 с вспыхивает цветом
-// направления, заголовок — тоже. Цель ещё не собрана — отклик после её сборки (движок шлёт pt:secdone). Тот же
+// Через 650 мс после прибытия к готовой цели (arrive) её рамка и заголовок на 1.7 с вспыхивают цветом направления.
+// Цель ещё не собрана — сначала ждём s-done на её секции. Тот же
 // arrive движок зовёт после перехода по якорю с другой страницы (jumpStart). Reduced motion — без отклика.
 //
 // Кадр модуля — PTScroll.tick(now). Его вызывает движок в начале своего кадра, до замеров: так частицы не
@@ -51,6 +51,23 @@
   // рамки. Нет рамки (секция, строка группы) — вспыхивает заголовок
   var ARR = '.obj, .sv-mod, .sv-path, .cp-win, .fr:not([data-fr-line])', HEAD = 'h1, h2, .gh-w, .sv-t, .obj-h, .sv-ph';
   var waitEl = null, waitT = 0, flashT = 0, flashTimers = new WeakMap();
+  // При групповом переходе движок ставит s-done в начале проявления, а pt:secdone
+  // шлёт в конце. Берём один и тот же момент готовности независимо от того,
+  // в каком из соседних кадров закончилась прокрутка. Наблюдаем только цель.
+  var waitStage = window.MutationObserver && new MutationObserver(function (records) {
+    var sec = records[0].target;
+    if (sec.classList.contains('s-done')) ready(sec);
+  });
+  function stopWaiting() {
+    waitEl = null; clearTimeout(waitT);
+    if (waitStage) waitStage.disconnect();
+  }
+  function ready(sec) {
+    var el = waitEl;
+    if (!el || el.closest('[data-sec]') !== sec) return;
+    stopWaiting();
+    showArrival(el);
+  }
   function flash(t, cls) {
     clearTimeout(flashTimers.get(t));
     t.classList.remove(cls);
@@ -74,17 +91,16 @@
     if (rm || !el || !el.closest || el.querySelector('[data-cp-open]') && /^case-/.test(el.id)) return;
     if (!el.children.length && !el.textContent.trim()) el = el.closest('[data-sec]') || el;
     var sec = el.closest('[data-sec]');
-    waitEl = null; clearTimeout(waitT); clearTimeout(flashT);
-    if (sec && !sec.classList.contains('s-done')) { waitEl = el; waitT = setTimeout(function () { waitEl = null; }, 8000); return; }
+    stopWaiting(); clearTimeout(flashT);
+    if (sec && !sec.classList.contains('s-done')) {
+      waitEl = el;
+      if (waitStage) waitStage.observe(sec, { attributes: true, attributeFilter: ['class'] });
+      waitT = setTimeout(stopWaiting, 8000);
+      return;
+    }
     showArrival(el);
   }
-  // секция цели собралась — отклик чуть позже: настоящий текст и рамки как раз проявляются
-  window.addEventListener('pt:secdone', function (e) {
-    var el = waitEl;
-    if (!el || !e.detail || !e.detail.contains(el)) return;
-    waitEl = null; clearTimeout(waitT);
-    showArrival(el);
-  });
+  window.addEventListener('pt:secdone', function (e) { ready(e.detail); });
 
   function step(now) {
     if (!run || now === last) return;

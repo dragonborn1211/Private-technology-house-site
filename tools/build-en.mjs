@@ -14,7 +14,8 @@ import { parseHTML } from 'linkedom';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const root = path.resolve(here, '..');
 export const SITE = 'https://privatechouse.ru';
-export const PAGES = ['index', 'services', 'cases', 'automations', 'automation', 'process', 'sites', 'bitrix24', 'ai', 'apps', 'servers', 'care'];
+import { PAGES } from './routes.mjs';
+export { PAGES };
 export const ruPath = (name) => '/' + (name === 'index' ? '' : name);
 export const enPath = (name) => '/en/' + (name === 'index' ? '' : name);
 const ABS = /^(?:[a-z][a-z0-9+.-]*:|\/|#|\?)/i;
@@ -100,16 +101,18 @@ export function buildEn(name, ruHtml, i18nSrc) {
   return '<!doctype html>\n' + de.outerHTML + '\n';
 }
 
-export function buildAll() {
+import {prepare} from './search-meta.mjs';
+export function buildAll(articles = []) {
   const src = readFileSync(path.join(root, 'assets', 'i18n.js'), 'utf8');
   const out = {};
-  for (const name of PAGES) out[path.join('en', name + '.html')] = buildEn(name, readFileSync(path.join(root, name + '.html'), 'utf8'), src);
+  for (const name of PAGES) out[path.join('en', name + '.html')] = prepare(buildEn(name, readFileSync(path.join(root, name + '.html'), 'utf8'), src),enPath(name),articles);
   return out;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   mkdirSync(path.join(root, 'en'), { recursive: true });
-  const out = buildAll();
+  const {articleLinks} = await import('./blog.mjs');
+  const out = buildAll(articleLinks());
   for (const [f, html] of Object.entries(out)) writeFileSync(path.join(root, f), html);
   console.log('английские страницы: ' + Object.keys(out).join(', '));
 }

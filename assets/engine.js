@@ -1,6 +1,29 @@
 // Движок сборки из частиц. Сцены в карточках живут в assets/scenes.js (window.PTScenes) и подключаются раньше.
 (function () {
+    var scriptUrl = typeof document !== 'undefined' && document.currentScript && document.currentScript.src;
     var factory = function (root) {
+      // В рабочем потоке используем ту же физику. Сцены, раскладка и WebGL остаются у страницы.
+      if (!root) {
+        self.onmessage = function (ev) {
+          var msg = ev.data, a = msg.points;
+          usePoints(a);
+          JN = msg.noise; W = msg.w; VH = msg.vh; CH = msg.ch; cvY = msg.y; rootTop = msg.top;
+          burstEnd = msg.burst; N = P.length / 2; calm = msg.zones; calmB = msg.bounds; CALM_A = msg.alpha;
+          var job = msg.phase;
+          if (job) {
+            if (!BLD || BLD.length !== job.count) {
+              BLD = new Uint32Array(job.count); for (var k = 0; k < job.count; k++) BLD[k] = k;
+              COL = msg.palette; tmp = {};
+            }
+            var plan = fillPlan(BLD, generators(job.phase, job.geo), job.opt);
+            plan.now = job.now;
+            fillRun(plan, job.count);
+          }
+          var n = stepParticles.apply(null, msg.args);
+          self.postMessage({ points: a, n: n, id: msg.id, y: msg.y }, [P.buffer]);
+        };
+        return;
+      }
       var canvas = root.querySelector('[data-pt-canvas]');
       var stepEl = root.querySelector('[data-pt-step]'), progEl = root.querySelector('[data-pt-prog]');
       // «Пересобрать блок»: кнопка в плашке пульта и свёрнутая кнопка ↻
@@ -554,7 +577,8 @@
         if (j.idle) return; j.idle = true;
         ric(function step(dl) {
           if (!alive || pj === j || (s.state !== 'idle' && s.state !== 'queued')) { j.idle = false; return; }
-          if (prepRun(j, performance.now() + (dl.didTimeout ? PREP_MS : Math.max(2, Math.min(PREP_MS, dl.timeRemaining() - 1))), !!dl.didTimeout)) ric(step); else j.idle = false;
+          var budget = running && running !== hero ? Math.min(PREP_MS, 4) : PREP_MS;
+          if (prepRun(j, performance.now() + (dl.didTimeout ? budget : Math.max(2, Math.min(budget, dl.timeRemaining() - 1))), !!dl.didTimeout)) ric(step); else j.idle = false;
         });
       }
       function perLen(f) { if (f.line === 'top') return f.w; var r = f.r; return 2 * Math.max(0, f.w - 2 * r) + 2 * Math.max(0, f.h - 2 * r) + 2 * Math.PI * r; }
@@ -619,18 +643,26 @@
       // TASK-perf.md, 3.2: часть, которая не помещается в FILL_MS, дорабатывает в следующих кадрах (раньше — ровно по трети:
       // на слабом устройстве треть 25 000 целей не помещалась в кадр). opt — всегда одной формы (fopt), job — тоже: объекты
       // разной формы деоптимизировали fillRun («wrong map»)
+      var settledAt = 0, dustOnly = false;
       var fillJob = null, FILL_MS = 4, FILL_CHUNK = 1500;
       function fopt(instant, axis, y0, h, spread, rnd, part) { return { instant: !!instant, axis: axis, y0: y0 || 0, h: h || 1, spread: spread || 0, rnd: rnd || 0, part: !!part }; }
-      function flushFill() { var j = fillJob; if (j) { fillJob = null; fillRun(j, j.idx.length); } }
+      function flushFill() {
+        // Любая новая разметка целей снова требует полного шага.
+        settledAt = 0; dustOnly = false; generation++; phaseJob = null;
+        var j = fillJob; if (j) { fillJob = null; fillRun(j, j.idx.length); }
+      }
       function fillSlice(job, until) {
         do fillRun(job, FILL_CHUNK); while (job.k < job.idx.length && performance.now() < until);
         if (job.k >= job.idx.length) { if (fillJob === job) fillJob = null; } else fillJob = job;
       }
-      function fill(idx, gens, opt) {
-        flushFill();
+      function fillPlan(idx, gens, opt) {
         var tot = 0, cum = [];
         gens.forEach(function (g) { tot += g.w; cum.push(tot); });
-        var job = { idx: idx, gens: gens, cum: cum, tot: tot, opt: opt, now: performance.now(), k: 0 };
+        return { idx: idx, gens: gens, cum: cum, tot: tot, opt: opt, now: performance.now(), k: 0 };
+      }
+      function fill(idx, gens, opt) {
+        flushFill();
+        var job = fillPlan(idx, gens, opt);
         if (!opt.part || opt.instant || rm) { fillRun(job, idx.length); return; }
         fillSlice(job, job.now + FILL_MS);
       }
@@ -665,29 +697,41 @@
         fill(idx, [{ w: 1, f: function (o) { o.x = cols[(Math.random() * cols.length) | 0] + (Math.random() - 0.5) * 1.2; o.y = y0 + Math.random() * hh; setC(o, Math.random() < 0.6 ? COL.glass : DUST[(Math.random() * DUST.length) | 0]); o.a = 0.55; o.s = 1.5; o.m = 0; } }], fopt(inst, 'y', y0, hh, 0.35, 0.12, true));
         cur = { s: s, f: phGrid, idx: idx };
       }
+      function generators(phase, g) {
+        var gens = [];
+        if (phase === 'wire') {
+          if (g.blocks.length) gens.push({ w: 0.55, f: gBlocks(g.blocks) });
+          if (g.frames.length) gens.push({ w: 0.45, f: gFrames(g.frames, 0.55, 1.35) });
+        } else if (phase === 'skel') {
+          if (g.lines.length) gens.push({ w: 0.6, f: gLines(g.lines) });
+          if (g.frames.length) gens.push({ w: 0.4, f: gFrames(g.frames, 0.62, 1.4) });
+        } else {
+          if (g.gl && g.gl.n) gens.push({ w: 0.88, f: gGlyph(g.gl, 0.82) });
+          if (g.frames.length) gens.push({ w: 0.12, f: gFrames(g.frames, 0.55, 1.3) });
+        }
+        return gens;
+      }
+      var phaseJob = null;
+      function assignPhase(s, idx, inst, phase) {
+        var g = s.geo, gens = generators(phase, g), opt = sweep(s, inst, phase === 'wire' ? 0.35 : 0.3);
+        if (!gens.length) { fill(idx, [{ w: 1, f: gAmbient }], opt); return; }
+        if (worker && s !== hero && idx === BLD && !inst && !mob && !rm) {
+          flushFill();
+          phaseJob = { phase: phase, opt: opt, now: performance.now(), count: idx.length,
+            geo: { frames: g.frames, blocks: g.blocks, lines: g.lines, gl: phase === 'text' ? g.gl : null } };
+        } else fill(idx, gens, opt);
+      }
       function phWire(s, idx, inst) {
-        var g = s.geo, gens = [];
-        if (g.blocks.length) gens.push({ w: 0.55, f: gBlocks(g.blocks) });
-        if (g.frames.length) gens.push({ w: 0.45, f: gFrames(g.frames, 0.55, 1.35) });
-        if (!gens.length) gens.push({ w: 1, f: gAmbient });
-        fill(idx, gens, sweep(s, inst, 0.35));
+        assignPhase(s, idx, inst, 'wire');
         cur = { s: s, f: phWire, idx: idx };
       }
       function phSkel(s, idx, inst) {
-        var g = s.geo, gens = [];
-        if (g.lines.length) gens.push({ w: 0.6, f: gLines(g.lines) });
-        if (g.frames.length) gens.push({ w: 0.4, f: gFrames(g.frames, 0.62, 1.4) });
-        if (!gens.length) gens.push({ w: 1, f: gAmbient });
-        fill(idx, gens, sweep(s, inst, 0.3));
+        assignPhase(s, idx, inst, 'skel');
         cur = { s: s, f: phSkel, idx: idx };
       }
       function phText(s, idx, inst) {
         ensureGl(s);
-        var g = s.geo, gens = [];
-        if (g.gl && g.gl.n) gens.push({ w: 0.88, f: gGlyph(g.gl, 0.82) });
-        if (g.frames.length) gens.push({ w: 0.12, f: gFrames(g.frames, 0.55, 1.3) });
-        if (!gens.length) gens.push({ w: 1, f: gAmbient });
-        fill(idx, gens, sweep(s, inst, 0.3));
+        assignPhase(s, idx, inst, 'text');
         cur = { s: s, f: phText, idx: idx };
       }
       function phFade(idx) {
@@ -720,6 +764,7 @@
           NA[i] = 0; NS[i] = SZ[i]; NM[i] = 1; TP[i] = 1;
           SW[i] = now + 1300 + Math.random() * 700;
         }
+        if (idx === BLD) settledAt = now + 2000;
       }
       // Взрыв в конце страницы (подвал всех страниц, data-pt-burst="pop"). Просьба владельца: «взрыв по всему футеру, не
       // концентрируй все частицы в одной области, пусть разлетаются». Частицы подвала гаснут на месте, а POPN из них вспыхивают
@@ -754,12 +799,9 @@
         at(1.2, function () { if (running) return; phSettle(idx); });
       }
       function alloc() {
+        generation++;
         N = gl ? (mob ? 14000 : 26000) : (mob ? 3000 : 6000);
-        P = new Float32Array(N * 2); V = new Float32Array(N * 2); T = new Float32Array(N * 2); NT = new Float32Array(N * 2);
-        C = new Float32Array(N * 3); CT = new Float32Array(N * 3); NC = new Float32Array(N * 3);
-        A = new Float32Array(N); AT = new Float32Array(N); NA = new Float32Array(N); SZ = new Float32Array(N); NS = new Float32Array(N);
-        SW = new Float64Array(N); M = new Uint8Array(N); NM = new Uint8Array(N); SP = new Float32Array(N); TP = new Uint8Array(N);
-        BUF = new Float32Array((N + SMK) * 7); BLD = []; AMB = [];
+        usePoints(allocatePoints()); BLD = []; AMB = [];
         // последние na точек — фоновая пыль, остальные собирают секции
         var na = Math.round(N * (mob ? DUSTM : DUSTA));
         for (var i = 0; i < N; i++) {
@@ -787,7 +829,7 @@
         dustLvl = -1;
       }
       // фоновая пыль: full — видна вся; иначе каждая точка остаётся с вероятностью DUST_BUSY, остальные гаснут (и потом проявляются)
-      function dustSet(full) { for (var k = 0; k < AMB.length; k++) { var i = AMB[k]; AT[i] = NA[i] = full || Math.random() < DUST_BUSY ? DUSTV : 0; } }
+      function dustSet(full) { generation++; for (var k = 0; k < AMB.length; k++) { var i = AMB[k]; AT[i] = NA[i] = full || Math.random() < DUST_BUSY ? DUSTV : 0; } }
       // Линии вступления. line — запустить луч на sec секунд; linesOff — погасить (сборку первого экрана довели или
       // прервали); lineDelays — элемент проявляется, когда до него доходит линия: задержка по его положению (--ld).
       function line(el, sec) { if (!el) return; el.style.setProperty('--beam', sec + 's'); el.classList.remove('run'); void el.offsetWidth; el.classList.add('run'); }
@@ -882,6 +924,7 @@
         gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
       }
       function layout() {
+        generation++; phaseJob = null;
         W = Math.max(1, root.clientWidth || window.innerWidth || 1); VH = layoutVH = Math.max(1, window.innerHeight || 800); mob = W < 760;
         env.mob = mob; env.vh = VH;
         dpr = Math.min(window.devicePixelRatio || 1, dprCap);
@@ -986,7 +1029,14 @@
         lite = n; root.classList.toggle('pt-lite', n >= 1);
         if (n >= 1 && sctx) { sL.fill(0); sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, smk.width, smk.height); smokeLive = false; }
         // уровень 2: частицы и сцены — в 1× (layout сам перемеряет сцены, только если нет ResizeObserver)
-        if (n >= 2 && dprCap !== 1) { dprCap = 1; env.low = true; layout(); if (sro) for (var si = 0; si < scenes.length; si++) scenes[si].resize(); }
+        if (n >= 2 && dprCap !== 1) {
+          dprCap = 1; env.low = true;
+          // При масштабе 1× размеры холстов не изменились. Не сбрасываем готовые замеры и буферы.
+          if (dpr !== 1 || window.devicePixelRatio > 1) {
+            layout();
+            if (sro) for (var si = 0; si < scenes.length; si++) scenes[si].resize();
+          }
+        }
         try { sessionStorage.setItem('pt-q', String(n)); } catch (e) {}
       }
       // Кадр. Цикл частиц — отдельная функция stepParticles (TASK-perf.md, 3.1): в ней только типизированные массивы и числа.
@@ -994,9 +1044,9 @@
       // или после неё: деоптимизация в редком месте раньше выбивала цикл по 26 000 частиц в медленный режим на несколько кадров
       function frame(now) {
         var raw = Math.max(0, (now - prev) / 1000), dt = Math.min(0.05, raw); prev = now;
-        if (!rm) { probeFrame(now, raw); watchQuality(now, raw); altWatch(now, raw); }
         // мягкая прокрутка (assets/scroll.js) сдвигает страницу до замера: частицы не отстают от контента
         if (window.PTScroll) window.PTScroll.tick(now);
+        if (!rm) { probeFrame(now, raw); watchQuality(now, raw); altWatch(now, raw); }
         rootFast(now);
         if (running && queue.length && now > abortAt) checkAbort(now);
         // холст — на место: окно и запас CM сверху и снизу (пишем, только когда сдвиг меняется)
@@ -1019,7 +1069,6 @@
           dt = Math.min(0.1, altDt); altDt = 0;
         }
         var shift = lastTop == null ? 0 : lastTop - rootTop; lastTop = rootTop;
-        if (ty !== cvY) { cvY = ty; if (canvas) canvas.style.transform = 'translate3d(0,' + ty + 'px,0)'; }
         var f = Math.min(alt ? 6 : 3, dt * 60);
         // первый экран собран и не пересобирается — свободные точки пыли над его текстом горят слабее (CALM_A)
         var calmOn = hero.state === 'done' && calmZones().length > 0 ? 1 : 0;
@@ -1029,12 +1078,97 @@
         var ldt = lzT[lzQ], lf = Math.min(12, ldt * 60);
         lzT[lzQ] = 0;
         // курсор — «свет» (TASK-clarity.md, B4); на телефоне курсора нет — R = 0
-        var n = stepParticles(now, f, shift, mouse.cx - rootLeft, mouse.cy - rootTop, mob ? 0 : 110, Math.min(1, dt * 3.5), Math.min(1, dt * 3), now * 0.00035,
-          lzQ, Math.min(1, ldt * 3.5), Math.min(1, ldt * 3), Math.pow(0.975, lf), calmOn, (Math.random() * 8192) | 0);
+        var args = [now, f, shift, mouse.cx - rootLeft, mouse.cy - rootTop, mob ? 0 : 110, Math.min(1, dt * 3.5), Math.min(1, dt * 3), now * 0.00035,
+          lzQ, Math.min(1, ldt * 3.5), Math.min(1, ldt * 3), Math.pow(0.975, lf), calmOn, (Math.random() * 8192) | 0];
+        var n = -1;
+        if (!dispatchPhysics(ty, args)) {
+          generation++; placeCanvas(ty);
+          if (phaseJob) {
+            var j = phaseJob; phaseJob = null; fill(BLD, generators(j.phase, j.geo), j.opt);
+          }
+          var started = performance.now();
+          n = stepParticles.apply(null, args);
+          if (!worker && !disabled && performance.now() - started > 4 && ++slow === 4) startPhysics();
+        }
+        // После последнего переноса TP у всех точек сборки нулевые скорость и альфа.
+        // В покое обрабатываем только хвост AMB. При сдвиге страницы нужны и скрытые точки.
+        if (settledAt && now >= settledAt) { dustOnly = true; settledAt = 0; }
         drawSmoke(dt, f);
         wakeNext();
         tickScenes(dt);
-        render(n);
+        if (n >= 0) render(n);
+      }
+      function placeCanvas(y) {
+        if (y !== cvY) { cvY = y; if (canvas) canvas.style.transform = 'translate3d(0,' + y + 'px,0)'; }
+      }
+      // На слабом ПК занятый цикл 26 000 точек может задержать прокрутку. Переносим только
+      // его и только после нескольких дорогих кадров. Один переиспользуемый буфер, без очереди.
+      var pendingShift = 0, pendingStep = 0, busyId = -1, sentAt = 0;
+      var worker = null, busy = false, disabled = false, slow = 0, generation = 0, scratch = null;
+      // Одна область памяти на набор. Рабочий поток получает копию состояния без
+      // предыдущего кадра BUF. До ответа у страницы остаётся последний готовый набор.
+      var points = null;
+      function allocatePoints() {
+        var f = Float32Array, b = Uint8Array;
+        var types = [f, f, f, f, f, f, f, f, f, f, f, f, Float64Array, b, b, f, b, f];
+        var sizes = [2, 2, 2, 2, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 7];
+        var offset = 0, offsets = types.map(function (Type, i) {
+          var unit = Type.BYTES_PER_ELEMENT, start = Math.ceil(offset / unit) * unit;
+          sizes[i] *= N;
+          if (i === sizes.length - 1) sizes[i] += 7 * SMK;
+          offset = start + unit * sizes[i]; return start;
+        });
+        var buf = new ArrayBuffer(offset);
+        return types.map(function (Type, i) { return new Type(buf, offsets[i], sizes[i]); });
+      }
+      function usePoints(a) {
+        points = a;
+        P = a[0]; V = a[1]; T = a[2]; NT = a[3]; C = a[4]; CT = a[5]; NC = a[6];
+        A = a[7]; AT = a[8]; NA = a[9]; SZ = a[10]; NS = a[11]; SW = a[12];
+        M = a[13]; NM = a[14]; SP = a[15]; TP = a[16]; BUF = a[17];
+      }
+      function stopPhysics() {
+        if (worker) worker.terminate();
+        worker = scratch = null; busy = false; disabled = true;
+      }
+      function startPhysics() {
+        if (!gl || TOUCH || rm || mob || !window.Worker || !scriptUrl || !/^https?:/.test(scriptUrl)) { disabled = true; return; }
+        try {
+          worker = new Worker(scriptUrl);
+          worker.onerror = function (ev) { ev.preventDefault(); stopPhysics(); };
+          worker.onmessageerror = stopPhysics;
+          worker.onmessage = function (ev) {
+            var res = ev.data;
+            busy = false; scratch = res.points;
+            // Поздний ответ не перезаписывает новые цели после смены стадии, языка или размера окна.
+            if (!alive || !active || res.id !== generation) return;
+            phaseJob = null; scratch = points; usePoints(res.points);
+            placeCanvas(res.y); render(res.n);
+          };
+        } catch (e) { stopPhysics(); }
+      }
+      function dispatchPhysics(y, args) {
+        if (pendingStep || pendingShift) {
+          args[2] += pendingShift; args[1] = Math.min(alt ? 6 : 3, args[1] + pendingStep);
+          args[6] = Math.min(1, args[6] + pendingStep * 3.5 / 60);
+          args[7] = Math.min(1, args[7] + pendingStep * 3 / 60);
+          pendingStep = pendingShift = 0;
+        }
+        if (busy && args[0] - sentAt > 250) stopPhysics();
+        if (!worker || running === hero || !booted || dustOnly || fillJob || (settledAt && args[0] >= settledAt) || mob || rm) return false;
+        if (busy) {
+          if (busyId !== generation && !phaseJob) return false;
+          pendingShift = args[2]; pendingStep = args[1]; return true;
+        }
+        busyId = generation;
+        if (!scratch || scratch[0].length !== P.length) scratch = allocatePoints();
+        new Uint8Array(scratch[0].buffer).set(new Uint8Array(P.buffer, 0, BUF.byteOffset));
+        busy = true; sentAt = args[0];
+        try {
+          worker.postMessage({ points: scratch, id: generation, args: args, top: rootTop, y: y, w: W, vh: VH, ch: CH, phase: phaseJob, palette: COL,
+            burst: burstEnd, noise: JN, zones: calm, bounds: calmB, alpha: CALM_A }, [scratch[0].buffer]);
+        } catch (err) { stopPhysics(); return false; }
+        return true;
       }
       // собираемая секция ушла с экрана, а видимые ждут — дособрать её сразу (раз в 200 мс)
       function checkAbort(now) {
@@ -1052,8 +1186,8 @@
       // каждую частицу). Координаты на холсте — от его верха (cvY); отсекаем по холсту с запасом CM
       function stepParticles(now, f, shift, mx, my, R, ca, aa, ts, lzq, lca, laa, ldd, calmOn, jn) {
         var P_ = P, V_ = V, T_ = T, NT_ = NT, C_ = C, CT_ = CT, NC_ = NC, A_ = A, AT_ = AT, NA_ = NA, SZ_ = SZ, NS_ = NS, SW_ = SW, M_ = M, NM_ = NM, SP_ = SP, TP_ = TP, B = BUF, J = JN;
-        var damp = Math.pow(0.855, f), k = 0.015 * f, dd = Math.pow(0.975, f), R2 = R * R, vt = -rootTop, vh = VH, w = W, cy0 = cvY, ch = CH, still = rm, bEnd = burstEnd, n = 0, cnt = N;
-        for (var i = 0; i < cnt; i++) {
+        var damp = Math.pow(0.855, f), k = 0.015 * f, spin = 0.45 * f, dd = Math.pow(0.975, f), R2 = R * R, vt = -rootTop, vh = VH, w = W, cy0 = cvY, ch = CH, still = rm, bEnd = burstEnd, n = 0, cnt = N;
+        for (var i = dustOnly && !shift && !running ? BLD.length : 0; i < cnt; i++) {
           var p = i * 2, c = i * 3;
           if (SW_[i] && now >= SW_[i]) {
             T_[p] = NT_[p]; T_[p + 1] = NT_[p + 1]; CT_[c] = NC_[c]; CT_[c + 1] = NC_[c + 1]; CT_[c + 2] = NC_[c + 2];
@@ -1084,7 +1218,7 @@
             var dx = T_[p] - x, dy = T_[p + 1] - y;
             vx = (vx + dx * k) * damp; vy = (vy + dy * k) * damp;
             var d2 = dx * dx + dy * dy;
-            if (d2 > 400) { var dl = Math.sqrt(d2), sw = Math.min(1, dl / 260) * 0.45 * f * SP_[i]; vx -= dy / dl * sw; vy += dx / dl * sw; }
+            if (d2 > 400) { var sw = spin * SP_[i] / (d2 > 260 * 260 ? Math.sqrt(d2) : 260); vx -= dy * sw; vy += dx * sw; }
             var jf = 0.025 * f; vx += J[jn = (jn + 1) & 8191] * jf; vy += J[jn = (jn + 1) & 8191] * jf;
           }
           var ex = x - mx, ey = y - my, e2 = ex * ex + ey * ey;
@@ -1379,7 +1513,7 @@
         // темп одинаковый для всех секций (раньше при очереди ускорялся ×0.6, и блоки собирались вразнобой)
         var k = runK = s.replay ? PRESENT_K : SEC_K;
         seed(); runId++; running = s; s.state = 'run'; s.replay = false;
-        prepGate(s, 'geo', function () { setStage(s, 'wire'); phWire(s, BLD, false); log(s, '01 · layout.measure()'); prepAhead(s, 'gl'); });
+        prepGate(s, 'geo', function () { setStage(s, 'wire'); phWire(s, BLD, false); log(s, '01 · layout.measure()'); if (!s.geo.gl) prepAhead(s, 'gl'); });
         atRun(0.75 * k, function () { setStage(s, 'skel'); phSkel(s, BLD, false); log(s, '02 · styles.apply()'); });
         atRun(1.5 * k, function () { prepGate(s, 'gl', function () { setStage(s, 'text'); phText(s, BLD, false); log(s, '03 · type.render()'); }); });
         atRun(2.75 * k, function () { setStage(s, 'done'); s.state = 'done'; phFade(BLD); log(s, '✓ ready'); setProg(); wakeSites(s.el); });
@@ -1611,6 +1745,7 @@
       function onLang(e) {
         if (!window.PTI18N || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         var lang = e.currentTarget.getAttribute('data-lang');
+        if (document.documentElement.hasAttribute('data-detail')) return;
         if (window.PTI18N.page === 'en') { if (lang === 'en') e.preventDefault(); return; }
         e.preventDefault();
         setLang(lang);
@@ -1840,7 +1975,7 @@
       return {
         setActive: function (v) { active = v; if (v) start(); },
         destroy: function () {
-          alive = false; timers.forEach(clearTimeout); clearInterval(typeT); clearTimeout(pultT); clearTimeout(seeT); if (raf) cancelAnimationFrame(raf); if (io) io.disconnect(); if (io2) io2.disconnect(); if (io3) io3.disconnect(); if (io4) io4.disconnect();
+          stopPhysics(); alive = false; timers.forEach(clearTimeout); clearInterval(typeT); clearTimeout(pultT); clearTimeout(seeT); if (raf) cancelAnimationFrame(raf); if (io) io.disconnect(); if (io2) io2.disconnect(); if (io3) io3.disconnect(); if (io4) io4.disconnect();
           btns.forEach(function (b) { b.removeEventListener('click', replay); });
           if (heroObj) heroObj.destroy(); if (heroIO) heroIO.disconnect(); clearTimeout(heroIdleT);
           langLinks.forEach(function (a) { a.removeEventListener('click', onLang); });
@@ -1859,7 +1994,8 @@
         }
       };
     };
-      var el = document.getElementById('pt-site');
+  if (typeof window === 'undefined') { factory(null); return; }
+  var el = document.getElementById('pt-site');
   // старая ссылка ?lang=en уводит на английскую страницу (i18n.js, leaving) — сборку не начинаем
   if (el && !(window.PTI18N && window.PTI18N.leaving)) { try { factory(el); } catch (e) { console.error(e); el.classList.remove('pt-on', 'pt-boot'); } }
 })();

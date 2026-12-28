@@ -96,7 +96,9 @@
         r.anims.push(grid.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' }));
         long = Math.max(long, 300);
       }
-      r.t = setTimeout(function () { if (run !== r) return; run = null; settle(); }, long + 20);
+      // Во время занятого кадра часы анимации могут отстать от таймера.
+      // Убираем временные transform и высоту сетки до замера итоговой раскладки.
+      r.t = setTimeout(function () { if (run !== r) return; stop(); settle(); }, long + 20);
     }, leave.length ? 160 : 0);
   }
   // телефон: ряд фильтров — одна строка с прокруткой вбок (site.css, TASK-polish-2.md, 5). Выбранная кнопка — в видимой части

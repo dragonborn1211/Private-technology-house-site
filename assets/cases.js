@@ -1,4 +1,4 @@
-// Панель разбора работы (cases.html, TASK-cases-panel.md). Карточка «Работ» — заголовок-ссылка #case-<slug> с data-cp-open,
+// Панель разбора работы (cases.html). Карточка «Работ» — заголовок-ссылка /work/<slug> с data-cp-open,
 // растянутая на всю карточку, — открывает панель: справа на компьютере, шторкой снизу на телефоне. В панели статья кейса
 // (.cp-art[data-case]): что было, что сделали, схема, что изменилось; у сайтов — кадры, три фишки и «Открыть сайт».
 // Разметка панели — в HTML, прямой потомок секции cases: схемы создаёт движок вместе с секцией, тексты индексируются;
@@ -10,7 +10,7 @@
 //   панель засыпает. Схемы панели секция не будит — только панель, когда показывает статью;
 // - scroll.js: клик по карточке перехватываем раньше него (window, фаза захвата) — он повёл бы #якорь плавной прокруткой;
 //   html.cp-lock — страница стоит, колесо крутит тело панели (pt-lock меню не подходит: он прячет страницу под стеклом);
-// - группы «Сайты» и «Автоматизация и AI» (TASK-works) — две секции, фильтра нет: листаем все работы подряд, в порядке карточек;
+// - группы работ листаем подряд, в порядке карточек;
 //   хеш группы (#sites, #automation) после закрытия на месте;
 // - consent.js: pt:case → цель Метрики case_open (только после «Принять»), призыв в панели — обычная цель tg;
 // - i18n.js: что пишет модуль («Следующая работа», заголовок вкладки) — через PTI18N.t; статьи переводит словарь.
@@ -25,11 +25,31 @@
   var grids = Array.prototype.slice.call(document.querySelectorAll('.obj-grid')).filter(function (g) { return !cp.contains(g); });
   var arts = Array.prototype.slice.call(body.querySelectorAll('.cp-art'));
   var rm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var cur = '', opener = null, pushed = false, prevHash = '', title0 = '', hideT = 0, wakeT = 0, inert = [];
+  var cur = '', opener = null, pushed = false, returnUrl = '', title0 = '', hideT = 0, wakeT = 0, inert = [];
+  var base = document.createElement('base');
+  var originY = 0, returning = false;
   cp.classList.add('js');
   function t(s) { return window.PTI18N ? window.PTI18N.t(s) : s; }
   function ev(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) { /* старый браузер */ } }
-  function art(id) { return body.querySelector('.cp-art[data-case="' + id + '"]'); }
+  function art(id) { return arts.find(function (a) { return a.dataset.case === id; }); }
+  function cardLink(id) {
+    var card = document.getElementById(id);
+    return card && card.querySelector('a[data-cp-open]');
+  }
+  // Пока адрес вложенный, ссылки и отложенные картинки должны разрешаться от каталога.
+  // За одно открытие создаём одну запись. Стрелки работают как листание в этой записи.
+  function setAddress(id, push) {
+    if (location.protocol === 'file:') return;
+    var link = cardLink(id);
+    if (!link) return;
+    try {
+      var source = opener && opener.closest('.obj');
+      var state = { cp: id, originCard: source && source.id, catalog: returnUrl, y: originY, pushed: push || pushed };
+      if (push) history.pushState(state, '', link.href);
+      else history.replaceState(state, '', link.href);
+      pushed = state.pushed;
+    } catch (e) { /* история недоступна — сама панель работает */ }
+  }
   // порядок — как карточки в сетках групп, сверху вниз (демо и скрытый кейс статьи не имеют)
   function order() {
     return Array.prototype.filter.call(document.querySelectorAll('.obj-grid > .obj[id^="case-"]'), function (c) { return !cp.contains(c) && !!art(c.id); })
@@ -81,26 +101,43 @@
     wakeT = setTimeout(function () { if (cur !== id) return; ev('pt:wake', a); ev('pt:shown', [a]); }, rm ? 0 : first ? 80 : 30);
     ev('pt:case', id.replace(/^case-/, ''));
   }
-  function open(id, push, from) {
-    if (!art(id)) return;
+  function open(id, push, from, restored) {
+    if (!art(id) || id === cur) return;
     clearTimeout(hideT);
-    if (cur) { fill(id, false); return; }
-    var c = document.getElementById(id);
-    opener = from || (c && c.querySelector('[data-cp-open]'));
-    prevHash = /^#case-/.test(location.hash) ? '' : location.hash; title0 = document.title;
+    if (cur) { if (!restored) setAddress(id, false); fill(id, false); return; }
+    opener = from || cardLink(id);
+    originY = restored ? restored.y : window.scrollY;
+    returning = false;
+    returnUrl = restored ? restored.catalog : location.pathname + location.search + (/^#case-/.test(location.hash) ? '' : location.hash);
+    pushed = !!(restored && restored.pushed);
+    title0 = document.title;
+    base.href = returnUrl;
+    document.head.prepend(base);
+    if (!restored) setAddress(id, push);
     cp.hidden = false; de.classList.add('cp-lock'); setInert(true);
     evAll('pt:sleep');
     fill(id, true);
     void cp.offsetWidth;
-    requestAnimationFrame(function () { cp.classList.add('is-open'); sheet.focus({ preventScroll: true }); });
-    if (push && history.pushState) { try { history.pushState({ cp: id }, '', '#' + id); pushed = true; } catch (e) { /* file:// */ } }
+    requestAnimationFrame(function () {
+      if (!cur) return;
+      cp.classList.add('is-open'); sheet.focus({ preventScroll: true });
+    });
   }
   function go(id) {
-    if (!id || !cur) return;
-    fill(id, false);
-    try { history.replaceState(history.state, '', '#' + id); } catch (e) { /* file:// */ }
+    if (id && cur) open(id, false);
   }
   function step(k) { var l = order(cur), i = l.indexOf(cur); go(l[i + k]); }
+  function restoreCatalog() {
+    returning = false;
+    base.remove();
+    // При возврате на #sites или #automation браузер может сам прокрутить страницу
+    // к началу группы и снять фокус уже после popstate.
+    requestAnimationFrame(function () {
+      if (cur) return;
+      if (opener) opener.focus({ preventScroll: true });
+      window.scrollTo({ top: originY, behavior: 'instant' });
+    });
+  }
   function close(fromPop) {
     if (!cur) return;
     cp.classList.remove('is-open'); cur = ''; clearTimeout(wakeT);
@@ -108,23 +145,26 @@
     ev('pt:sleep', cp); evAll('pt:wake');
     document.title = title0;
     hideT = setTimeout(function () { cp.hidden = true; foot.innerHTML = ''; foot.setAttribute('aria-hidden', 'true'); }, rm ? 0 : 460);
-    // адрес: открывали кликом — назад по истории; зашли по ссылке или «вперёд» — адрес без кейса (с хешем фильтра, если был)
-    if (!fromPop) {
-      if (pushed) history.back();
-      else try { history.replaceState(history.state, '', location.pathname + location.search + prevHash); } catch (e) { /* file:// */ }
+    // Возвращаемся назад только для записи, которую сами добавили с этой страницы.
+    // Старый #case-… мог прийти с другого сайта — там заменяем адрес без перехода.
+    if (!fromPop && pushed) {
+      returning = true;
+      history.back();
+    } else {
+      if (!fromPop) try { history.replaceState(null, '', returnUrl); } catch (e) { /* file:// */ }
+      restoreCatalog();
     }
     pushed = false;
-    if (opener && opener.focus) opener.focus({ preventScroll: true });
   }
   // клик или Enter по карточке — раньше scroll.js (window, фаза захвата); Ctrl / ⌘ / Shift + клик — как у обычной ссылки
   window.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     var a = e.target.closest && e.target.closest('[data-cp-open]');
-    if (!a) return;
-    var id = (a.getAttribute('href') || '').replace(/^[^#]*#/, '');
-    if (!art(id)) return;
+    if (!a || a.target || a.hasAttribute('download')) return;
+    var card = a.closest('.obj');
+    if (!card || !art(card.id)) return;
     e.preventDefault();
-    open(id, true, a);
+    open(card.id, true, a);
   }, true);
   cp.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-cp-close]')) close(); });
   prevB.addEventListener('click', function () { step(-1); });
@@ -154,11 +194,14 @@
     if (Math.abs(d) < 1) d = d * body.clientHeight;
     body.scrollBy({ top: d, behavior: rm ? 'auto' : 'smooth' });
   });
-  // «назад» / «вперёд» браузера: ушли с #case-… — закрыть; пришли на него — показать этот кейс
-  window.addEventListener('popstate', function () {
-    var h = location.hash.slice(1);
-    if (/^case-/.test(h) && art(h)) { if (cur) fill(h, false); else open(h, false); }
+  // «Назад» возвращает каталог с прежней группой, «Вперёд» — последний просмотренный кейс.
+  window.addEventListener('popstate', function (e) {
+    var state = e.state, h = location.hash.slice(1);
+    if (state && state.catalog && art(state.cp) && cardLink(state.cp).pathname === location.pathname) {
+      open(state.cp, false, cardLink(state.originCard), state);
+    } else if (art(h)) open(h, false);
     else if (cur) close(true);
+    else if (returning) restoreCatalog();
   });
   // телефон: шторку тянут вниз за верхнюю полосу — больше 110 px или быстрый рывок закрывают, иначе пружинит обратно
   var y0 = 0, dy = 0, t0 = 0, drag = false;
@@ -180,6 +223,12 @@
   if (card0 && art(h0)) {
     var done = false, go0 = function () {
       if (done) return;
+      // При reduced motion нулевой таймер может сработать до подключения consent.js.
+      // К моменту открытия все слушатели pt:case должны быть зарегистрированы.
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', go0, { once: true });
+        return;
+      }
       done = true;
       if (location.hash.slice(1) !== h0) return;
       open(h0, false);

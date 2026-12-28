@@ -125,7 +125,16 @@
   if (location.hash === '#faq') {
     var src = '';
     try { var r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin) src = page(r.pathname); } catch (e) { /* без адреса */ }
-    var done = false, go0 = function () { if (done) return; done = true; if (location.hash === '#faq') open(plate ? plate.getAttribute('data-faq-open') || '' : '', false, null, src || page(location.pathname)); };
+    var done = false, go0 = function () {
+      if (done) return;
+      // Как и у кейсов, дожидаемся слушателя pt:faq в последнем скрипте страницы.
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', go0, { once: true });
+        return;
+      }
+      done = true;
+      if (location.hash === '#faq') open(plate ? plate.getAttribute('data-faq-open') || '' : '', false, null, src || page(location.pathname));
+    };
     if (!sec || sec.classList.contains('s-done')) setTimeout(go0, rm ? 0 : 250);
     else {
       window.addEventListener('pt:secdone', function (e) { if (e.detail === sec) setTimeout(go0, rm ? 0 : 250); });
