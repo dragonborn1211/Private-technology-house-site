@@ -843,6 +843,8 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 /* карточки главной: рисунок сверху, стрелка в углу; большая карточка — рисунок справа, текст в левых 56 % */
 .svc-pic{display:block;margin:-2px 0 auto -4px;padding:0 30px 18px 0}
 .svc-pic .glyph{max-width:280px}
+#directions .svc-grid{margin-bottom:24px}
+@media (min-width:761px){#directions .svc-pic{padding-bottom:8px}}
 .svc-go{position:absolute;top:24px;right:22px;margin:0}
 .glyph-xl{position:absolute;right:-6px;bottom:-22px;width:min(44%,340px);pointer-events:none}
 .svc-xl .svc-h{margin-top:auto}
@@ -880,6 +882,22 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 .pt [hidden]{display:none!important}
 /* «02 / Кейсы» на главной: три колонки, две строки; плитка «Все кейсы» — пунктирная, как «ваш проект» */
 .obj-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* Карточки каталога работ. Разборы, главная и каталог решений сохраняют свою геометрию. */
+[data-sec^="cases"] .obj{padding-block:12px 16px;gap:10px}
+[data-sec^="cases"] .obj-tx{gap:6px}
+[data-sec^="cases"] .obj>.fr{aspect-ratio:16/10}
+[data-sec^="cases"] .obj>.flow-win{min-height:218px}
+@media (max-width:760px){
+  [data-sec^="cases"] .obj-grid{gap:12px}
+  [data-sec^="cases"] .obj{padding:10px 12px 14px;gap:12px}
+  [data-sec^="cases"] .obj-tx{padding-inline:0}
+  [data-sec^="cases"] .obj-d{line-height:1.5}
+  [data-sec^="cases"] .obj>.fr{aspect-ratio:16/9}
+}
+@media (max-width:405px){
+  [data-sec^="cases"] .obj>.flow-win{min-height:180px}
+  [data-sec^="cases"] .obj>.flow-win:has([data-flow="dept-agents"],[data-flow="seo-report"]){min-height:192px}
+}
 .pt a.obj-all{justify-content:flex-end;min-height:180px;padding:28px 26px;border-radius:26px;border:1px dashed rgba(142,216,248,.45);background-color:rgba(142,216,248,.03)}
 .pt a.obj-all:hover{border-color:rgba(142,216,248,.8);background-color:rgba(142,216,248,.06)}
 .pt-on .sec.s-done a.obj-all.fr{transition:border-color .3s ease,background-color .3s ease}
@@ -1094,6 +1112,7 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 /* «Как работаем» (process.html): шапка направления — название крупно слева, формат и рисунок справа; внизу «Нужно от вас»
    и ссылки */
 .pr-head{align-items:center;margin-bottom:28px}
+@media (max-width:760px){[data-sec^="p-"] .sv-step{padding-block:13px}}
 /* линии над заголовками разделов и шагами — чуть цветом услуги (владелец 2026-10-22: «но не сильно») */
 .row-h.ln[style*="--c"]{border-top-color:color-mix(in srgb,var(--c) 38%,rgba(188,211,222,.16))}
 .sv-step.ln[style*="--c"]{border-top-color:color-mix(in srgb,var(--c) 24%,rgba(188,211,222,.16))}
@@ -1334,7 +1353,7 @@ html.ck-open .menu-in{padding-bottom:180px}
 @media (min-width:1101px){
   .svc-monthly .svc{grid-column:span 5}
   .svc-monthly .svc-monthly-wide{grid-column:span 7}
-  .svc-monthly .svc-monthly-wide .glyph{max-width:330px}
+  .svc-monthly .svc-monthly-wide .glyph{max-width:276px}
   .pr-sub-steps{grid-template-columns:repeat(6,minmax(0,1fr))}
   .pr-sub-steps .sv-step{grid-column:span 2}
   .pr-sub-steps .sv-step:nth-child(n+4){grid-column:span 3}

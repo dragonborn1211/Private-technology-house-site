@@ -10,6 +10,7 @@
 // [data-ring] — кольцо до автосмены; [data-objname]/[data-objidx] — необязательные подписи.
 // Canvas'ы [data-gl]/[data-ov] модуль создаёт сам, если их нет.
 (function () {
+  var scriptUrl = typeof document !== 'undefined' && document.currentScript && document.currentScript.src;
   var factory = function (root) {
       // ===== общее 3D-ядро частиц для прототипов hero-объекта =====
       var COL = { ice: [0.557, 0.847, 0.973], az: [0.498, 0.659, 1], lil: [0.718, 0.651, 0.949], mint: [0.624, 0.898, 0.82], frost: [0.933, 0.953, 0.965], glass: [0.737, 0.827, 0.871] };
@@ -33,7 +34,7 @@
       function makeCore(host, gcv, ocv, panel, env, later) {
         // контекст WebGL и шейдеры — glStart / glFinish ниже; later — их позовёт монтаж по частям (mountSplit), разными задачами
         var gl = null, c2 = null;
-        var oc = ocv.getContext('2d');
+        var oc = ocv && ocv.getContext('2d');
         var N = env.n || (env.mob ? 5200 : 10000), D = 3.4;
         var P = new Float32Array(N * 3), V = new Float32Array(N * 3), T = new Float32Array(N * 3), NT = new Float32Array(N * 3);
         var C = new Float32Array(N * 3), CT = new Float32Array(N * 3), NC = new Float32Array(N * 3);
@@ -168,10 +169,16 @@
             BUF[b + 2] = C[j] * tq + tn0 * lu; BUF[b + 3] = C[j + 1] * tq + tn1 * lu; BUF[b + 4] = C[j + 2] * tq + tn2 * lu; BUF[b + 5] = a; BUF[b + 6] = SZ[i] * ff * dpr * ps;
           }
           for (var e = 0; e < exN; e++) { var eb = e * 7, nb = n * 7; n++; BUF[nb] = EX[eb]; BUF[nb + 1] = EX[eb + 1]; BUF[nb + 2] = EX[eb + 2]; BUF[nb + 3] = EX[eb + 3]; BUF[nb + 4] = EX[eb + 4]; BUF[nb + 5] = EX[eb + 5]; BUF[nb + 6] = EX[eb + 6] * dpr; }
+          if (!host) return n;
           draw(n);
-          oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.clearRect(0, 0, me.W, me.H);
-          if (me.overlay) me.overlay(oc);
+          if (me.overlay) {
+            oc.setTransform(dpr, 0, 0, dpr, 0, 0); oc.clearRect(0, 0, me.W, me.H);
+            me.overlay(oc);
+          }
         };
+        // Два потока передают друг другу один и тот же буфер, без копирования массива точек.
+        me.points = function (data) { if (data) BUF = data; return BUF; };
+        me.present = function (data, n) { var own = BUF; BUF = data; draw(n); BUF = own; };
         function draw(n) {
           if (gl) {
             gl.viewport(0, 0, gcv.width, gcv.height); gl.clear(gl.COLOR_BUFFER_BIT);
@@ -205,7 +212,7 @@
         // alt — «через кадр» (движок включает его на слабом телефоне, владелец 2026-10-24): объект считается и рисуется в каждом
         // втором кадре, время — за оба (пропущенный кадр не двигает prev, предел шага — 0.1 с вместо 0.05)
         var raf = 0, alive = true, active = true, held = false, prev = performance.now(), alt = false, odd = false;
-        function frame(now) { var dt = Math.min(alt ? 0.1 : 0.05, Math.max(0, (now - prev) / 1000)); prev = now; core.step(env.rm ? 0 : dt); }
+        function frame(now) { var dt = Math.min(alt ? 0.1 : 0.05, Math.max(0, (now - prev) / 1000)); prev = now; if (scene.started()) scene.frame(env.rm ? 0 : dt); }
         function loop(now) { raf = 0; if (!alive || !active || held) return; if (!(alt && (odd = !odd))) frame(now); if (!env.rm) raf = requestAnimationFrame(loop); }
         function start() { if (raf || !alive || !active || held) return; prev = performance.now(); raf = requestAnimationFrame(loop); }
         function onMove(e) { var r = root.getBoundingClientRect(); core.mouse.x = e.clientX - r.left; core.mouse.y = e.clientY - r.top; core.mouse.in = core.mouse.x > 0 && core.mouse.x < r.width && core.mouse.y > 0 && core.mouse.y < r.height; if (scene.onPointer) scene.onPointer(core.mouse.x, core.mouse.y); }
@@ -704,12 +711,11 @@
       // цвет принципа: частицы объекта тонируются (05 — без тона: у пера и бриллианта свой перелив), интерфейс панели берёт --acc
       var ACC = ['#8ED8F8', '#7FA8FF', '#B7A6F2', '#9FE5D1', '#C9C2F5'], TINT = [[0.557, 0.847, 0.973], [0.498, 0.659, 1], [0.718, 0.651, 0.949], [0.624, 0.898, 0.82], [1, 1, 1]], TK = [0.5, 0.55, 0.5, 0.5, 0];
       function tr(s) { return window.PTI18N && window.PTI18N.t ? window.PTI18N.t(s) : s; }
-      function makeScene(core, root, env) {
-        var SHP = makeShapes(core, env), opts = root.__ptHeroOpts || {};
-        var cur = -1, e = 0, kT = 0, cache = {}, swT = 0, slot = 0, slotT = 0, started = false, lang = '';
-        var nameEl = root.querySelector('[data-objname]'), idxEl = root.querySelector('[data-objidx]'), capT = root.querySelector('[data-captitle]'), ring = root.querySelector('[data-ring]'), RL = ring ? 2 * Math.PI * (+ring.getAttribute('r') || 25) : 0;
-        var panelEl = root.querySelector('[data-obj]'), usp = Array.prototype.slice.call(root.querySelectorAll('[data-usp]')), fills = usp.map(function (u) { return u.querySelector('[data-usp-fill]'); });
-        var uspRow = usp.length ? usp[0].parentNode : null;
+      // Одна модель для Web Worker и для локального расчёта (файл, телефон, reduced motion,
+      // недоступный Worker). В ней нет обращений к DOM или контексту WebGL.
+      function makeModel(core, env) {
+        var SHP = makeShapes(core, env), cur = -1, kT = 0, cache = {}, swT = 0, e = 0;
+        core.cam.pitch = 0.3; core.cam.yaw = 0.5;
         SHP.forEach(function (s, i) { core.dyn[i + 1] = s.f; });
         core.onLayout = function () {
           var p = core.panel, s = SHP[cur < 0 ? 0 : cur];
@@ -726,8 +732,44 @@
           core.S = S * (s ? s.sc : 1);
           core.cy = p.y + z0 + 0.95 * S + Math.max(0, z1 - z0 - 2.15 * S) / 2;
         };
-        core.overlay = function (g) { var s = SHP[cur]; if (s && s.ov) s.ov(g); };
+        // Не перерисовываем прозрачный холст, если ни у одной фигуры нет слоя поверх WebGL.
+        if (SHP.some(function (s) { return s.ov; })) core.overlay = function (g) { var s = SHP[cur]; if (s && s.ov) s.ov(g); };
         function parts(i) { if (!cache[i]) { var P = new Parts(); SHP[i].build(P); cache[i] = P; } return cache[i]; }
+        function go(i, mode) {
+          if (cur >= 0 && SHP[cur].reset) SHP[cur].reset();
+          cur = i; var s = SHP[i]; swT = core.t;
+          core.gBright.fill(1); core.gScale.fill(1);
+          if (s.enter) s.enter();
+          var inst = mode === 'instant';
+          core.assign(core.all(), parts(i), mode === 'build' ? function () { return Math.random() * 1.3; } : function () { return Math.random() * 0.6; }, inst, i + 1);
+          if (mode === 'next' && !env.rm) core.kick(core.all(), 0.025);
+          core.k = inst ? kT : 0.03; kT = s.k || 0.08; if (inst) core.k = kT;
+          core.cam.spin = s.spin || 0; core.cam.hold = s.sway != null || !!s.hold;
+          core.onLayout();
+        }
+        core.update = function (dt) {
+          var s = SHP[cur];
+          if (core.t - swT > 1.5) core.k += (kT - core.k) * Math.min(1, dt * 1.5);
+          core.cam.pitch += (s.pitch - core.cam.pitch) * Math.min(1, dt * 2);
+          if (core.cam.hold) { core.cam.holdPitch = s.pitch + (env.rm ? 0 : Math.cos(core.t * 0.17) * (s.sway || 0) * 0.25); core.cam.holdYaw = (s.yaw0 || 0) + (env.rm ? 0 : Math.sin(core.t * 0.21) * (s.sway || 0)); }
+          s.upd(env.rm ? 0 : dt, e);
+          var tg = TINT[cur], kk = env.rm ? 1 : Math.min(1, dt * 2.5); core.tk += (TK[cur] - core.tk) * kk; for (var q = 0; q < 3; q++) core.tint[q] += (tg[q] - core.tint[q]) * kk;
+        };
+        return function (dt, hover, slot, change) {
+          e = hover;
+          if (change === 'replay') { core.kick(core.all(), 0.35); change = 'build'; }
+          if (change) go(slot, change);
+          var n = core.step(dt);
+          if (change === 'instant') core.snapAll();
+          return n;
+        };
+      }
+      function makeScene(core, root, env) {
+        var opts = root.__ptHeroOpts || {};
+        var e = 0, slot = 0, slotT = 0, started = false, lang = '';
+        var nameEl = root.querySelector('[data-objname]'), idxEl = root.querySelector('[data-objidx]'), capT = root.querySelector('[data-captitle]'), ring = root.querySelector('[data-ring]'), RL = ring ? 2 * Math.PI * (+ring.getAttribute('r') || 25) : 0;
+        var panelEl = root.querySelector('[data-obj]'), usp = Array.prototype.slice.call(root.querySelectorAll('[data-usp]')), fills = usp.map(function (u) { return u.querySelector('[data-usp-fill]'); });
+        var uspRow = usp.length ? usp[0].parentNode : null;
         function labels() {
           lang = window.PTI18N ? window.PTI18N.lang : 'ru';
           // название объекта — в aria-label панели, цвет принципа — --acc и data-slot (CSS); внизу заголовок и описание
@@ -746,20 +788,8 @@
             else { capW.classList.add('is-swap'); capW.__t = setTimeout(put, 150); }
           }
         }
-        function go(i, mode) {
-          if (cur >= 0 && SHP[cur].reset) SHP[cur].reset();
-          cur = i; var s = SHP[i]; swT = core.t;
-          core.gBright.fill(1); core.gScale.fill(1);
-          if (s.enter) s.enter();
-          var inst = mode === 'instant';
-          core.assign(core.all(), parts(i), mode === 'build' ? function () { return Math.random() * 1.3; } : function () { return Math.random() * 0.6; }, inst, i + 1);
-          if (mode === 'next' && !env.rm) core.kick(core.all(), 0.025);
-          core.k = inst ? kT : 0.03; kT = s.k || 0.08; if (inst) core.k = kT;
-          core.cam.spin = s.spin || 0; core.cam.hold = s.sway != null || !!s.hold;
-          core.onLayout();
-        }
         function setSlot(k, mode) {
-          slot = (k + 5) % 5; slotT = 0; go(slot, mode || 'next'); labels();
+          slot = (k + 5) % 5; slotT = 0; change = mode || 'next'; generation++; labels(); if (env.rm) frame(0);
           usp.forEach(function (u, j) { u.setAttribute('aria-current', j === slot ? 'step' : 'false'); });
           if (uspRow && uspRow.scrollWidth > uspRow.clientWidth + 4) { var a = usp[slot]; uspRow.scrollTo({ left: a.offsetLeft - uspRow.offsetLeft - 8, behavior: env.rm ? 'auto' : 'smooth' }); }
         }
@@ -782,35 +812,68 @@
           if (ct == null || Math.abs(ct - want) > 20) fa.currentTime = want;
           return true;
         }
-        core.update = function (dt) {
-          if (!started) return;
-          var s = SHP[cur], m = core.mouse, p = core.panel;
+        function frame(dt) {
+          var m = core.mouse, p = core.panel;
           var inP = m.in && m.x > p.x && m.x < p.x + p.w && m.y > p.y && m.y < p.y + p.h;
           e += ((inP ? 1 : 0) - e) * Math.min(1, dt * 2.2);
-          if (core.t - swT > 1.5) core.k += (kT - core.k) * Math.min(1, dt * 1.5);
-          core.cam.pitch += (s.pitch - core.cam.pitch) * Math.min(1, dt * 2);
-          if (core.cam.hold) { core.cam.holdPitch = s.pitch + (env.rm ? 0 : Math.cos(core.t * 0.17) * (s.sway || 0) * 0.25); core.cam.holdYaw = (s.yaw0 || 0) + (env.rm ? 0 : Math.sin(core.t * 0.21) * (s.sway || 0)); }
-          s.upd(env.rm ? 0 : dt, e);
+          advance(dt);
           if (!env.rm) { if (e < 0.5) slotT += dt; if (slotT > DUR[slot]) setSlot(slot + 1); }
-          var tg = TINT[slot], kk = env.rm ? 1 : Math.min(1, dt * 2.5); core.tk += (TK[slot] - core.tk) * kk; for (var q = 0; q < 3; q++) core.tint[q] += (tg[q] - core.tint[q]) * kk;
           // стиль пишется, только когда значение изменилось: запись того же значения каждый кадр всё равно помечала элемент
           // к пересчёту стилей (заполненные и пустые полоски, кольцо на паузе) — TASK-qa.md, картинка та же
           if (ring) setSt(ring, 'strokeDashoffset', (RL * (1 - (env.rm ? 1 : Math.min(1, slotT / DUR[slot])))).toFixed(1));
           if (panelEl) panelEl.classList.toggle('is-paused', e >= 0.5);
           for (var j = 0; j < fills.length; j++) if (fills[j] && (j !== slot || !fillAnim(fills[j]))) setSt(fills[j], 'transform', 'scaleX(' + (j < slot ? 1 : (j > slot ? 0 : (env.rm ? 1 : Math.min(1, slotT / DUR[slot])))).toFixed(3) + ')');
           if (window.PTI18N && window.PTI18N.lang !== lang) labels();
-        };
+        }
         usp.forEach(function (u) { u.addEventListener('click', function (ev) { ev.stopPropagation(); if (started) setSlot(+u.getAttribute('data-usp')); }); });
         var prev = root.querySelector('[data-prev]'), next = root.querySelector('[data-next]');
         if (prev) prev.addEventListener('click', function (ev) { ev.stopPropagation(); if (started) setSlot(slot - 1); });
         if (next) next.addEventListener('click', function (ev) { ev.stopPropagation(); if (started) setSlot(slot + 1); });
         if (panelEl) panelEl.addEventListener('click', function () { if (started) setSlot(slot + 1); });
-        core.cam.pitch = 0.3; core.cam.yaw = 0.5;
-        function begin(instant) { started = true; setSlot(0, instant ? 'instant' : 'build'); if (instant) { core.step(0); core.snapAll(); } }
+        // Кнопки, подписи и ход времени остаются в одном цикле с интерфейсом. Для 3D
+        // передаём только свежий кадр. Пока расчёт занят, время накапливается без очереди.
+        var worker = null, model = null, pending = false, sentAt = 0, elapsed = 0, data = null, generation = 0, change = null;
+        function stop() { if (worker) worker.terminate(); worker = null; }
+        function local() {
+          stop(); data = null; model = makeModel(core, env);
+          if (started) change = 'instant';
+        }
+        if (scriptUrl && window.Worker && !env.rm && !env.mob && /^https?:/.test(scriptUrl)) {
+          try {
+            worker = new Worker(scriptUrl);
+            // Не рисуем кадр со старой геометрией после изменения размера или загрузки шрифтов.
+            core.onLayout = function () { generation++; };
+            worker.onmessage = function (ev) {
+              if (!worker) return;
+              pending = false; data = ev.data.data;
+              if (ev.data.id === generation) core.present(data, ev.data.n);
+            };
+            worker.onerror = function (ev) { ev.preventDefault(); local(); };
+            worker.onmessageerror = local;
+          } catch (err) { local(); }
+        } else local();
+        function advance(dt) {
+          // Если рабочий поток замолчал, вкладки и сама фигура должны продолжать работать.
+          if (worker && pending && performance.now() - sentAt > 1000) local();
+          if (worker) {
+            elapsed = Math.min(0.1, elapsed + dt);
+            if (pending) return;
+            try {
+              sentAt = performance.now();
+              worker.postMessage({ id: generation, env: env, n: core.N, w: core.W, h: core.H, dpr: core.dpr,
+                mouse: core.mouse, panel: core.panel, dt: elapsed, e: e, slot: slot, change: change, data: data }, data ? [data.buffer] : []);
+              pending = true; change = null; elapsed = 0;
+              return;
+            } catch (err) { local(); }
+          }
+          model(dt, e, slot, change); change = null;
+        }
+        function begin(instant) { started = true; setSlot(0, instant ? 'instant' : 'build'); if (instant && !env.rm) frame(0); }
         return {
           start: function () { if (opts.autostart !== false) begin(!!opts.instant); },
+          started: function () { return started; }, frame: frame, destroy: stop,
           begin: begin,
-          replay: function () { if (!started) { begin(false); return; } core.kick(core.all(), 0.35); setSlot(slot, 'build'); },
+          replay: function () { if (!started) { begin(false); return; } setSlot(slot, 'replay'); },
           go: function (k) { if (started) setSlot(k); },
           relabel: labels,
           // пауза на время прокрутки (hold): полоска активной вкладки — анимация компоновщика, она шла бы дальше без объекта и
@@ -818,8 +881,23 @@
           hold: function (v) { if (!fa) return; if (v) fa.pause(); else if (e < 0.5) fa.play(); }
         };
       }
-      // монтаж по частям: сейчас — массивы частиц; step() — по одному: контекст и сборка шейдеров, проверка и буфер, фигуры;
-      // next() — доделать оставшееся и запустить (раскладка, обработчики, цикл)
+      if (!root) {
+        var core, model, env;
+        self.onmessage = function (ev) {
+          var f = ev.data;
+          if (!core) {
+            env = f.env; env.n = f.n;
+            core = makeCore(null, null, null, null, env, true); model = makeModel(core, env);
+          }
+          env.mob = f.env.mob;
+          core.W = f.w; core.H = f.h; core.dpr = f.dpr; core.mouse = f.mouse; core.panel = f.panel;
+          core.onLayout();
+          var points = core.points(f.data), n = model(f.dt, f.e, f.slot, f.change);
+          self.postMessage({ id: f.id, n: n, data: points }, [points.buffer]);
+        };
+        return;
+      }
+      // Монтаж по частям: массивы, шейдеры, проверка и буфер, сцена, затем раскладка и цикл.
       if (root.__ptHeroSplit) {
         var pre = bootCore(root, true); if (!pre) return null;
         var k = 0, steps = [function () { pre.core.glStart(); }, function () { pre.core.glFinish(); }, function () { pre.scene = makeScene(pre.core, root, pre.env); }];
@@ -843,6 +921,7 @@
     if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { es.forEach(function (e) { h.setActive(e.isIntersecting); }); }, { threshold: 0.01 }).observe(root);
     return { count: h.core.N, start: function (instant) { h.scene.begin(!!instant); }, replay: function () { h.scene.replay(); }, go: function (k) { h.scene.go(k); }, relabel: function () { h.scene.relabel(); }, setActive: h.setActive, hold: h.hold, alt: h.setAlt, destroy: h.destroy };
   }
+  if (typeof window === 'undefined') { factory(null); return; }
   window.PTHero = {
     mount: function (root, opts) {
       if (!root) return null;
