@@ -75,8 +75,11 @@ const fail = (msg) => { failed++; console.log('  ✗ ' + msg); };
 
 // 1. Запрещённые слова (юридическое требование, см. CLAUDE.md) — во всех файлах, которые уходят на сайт.
 //    Сам список не хранится в публичном репозитории: tools/forbidden.local.txt, по слову на строку, # — комментарий.
-const siteFiles = [...readdirSync(root).filter((f) => /\.html$/i.test(f) || f === 'sitemap.xml' || f === 'robots.txt'), ...(existsSync(path.join(root, 'en')) ? readdirSync(path.join(root, 'en')).map((f) => 'en/' + f) : []), ...readdirSync(path.join(root, 'assets'), { recursive: true })
-  .map((f) => 'assets/' + String(f).replace(/\\/g, '/')).filter((f) => /\.(html|css|js|svg|json|txt)$/i.test(f))];
+const { routes } = await import('./routes.mjs');
+const registry = routes();
+const blogInMenu = registry.some(r=>r.url==='/blog/');
+const siteFiles = [...new Set([...registry.map(r=>r.file), ...readdirSync(root).filter(f=>/\.html$/.test(f)), 'sitemap.xml','robots.txt',
+  ...readdirSync(path.join(root, 'assets'), {recursive:true}).map(f=>'assets/'+f.replaceAll(path.sep,'/')).filter(f=>/\.(html|css|js|svg|json|txt)$/i.test(f))])];
 const listFile = path.join(here, 'forbidden.local.txt');
 const words = existsSync(listFile) ? readFileSync(listFile, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#')) : [];
 if (!words.length) console.log('  ⚠ tools/forbidden.local.txt не найден или пуст — проверка запрещённых слов пропущена (файл у владельца)');
@@ -85,6 +88,11 @@ else {
   const bad = siteFiles.flatMap((f) => (readFileSync(path.join(root, f), 'utf8').match(re) || []).map((w) => `${f}: ${w.toLowerCase()}`));
   if (bad.length) fail(`запрещённые слова: ${[...new Set(bad)].join(', ')}`);
   else console.log(`  ✓ запрещённых слов нет (${words.length} в списке; ${siteFiles.join(', ')})`);
+}
+
+// No publication permission is implicit in this branch.
+if (blogInMenu || ['blog','en/blog','tools/blog-approved'].some(folder => existsSync(path.join(root,folder)))) {
+  fail('Обнаружена публикация вне согласованного состава ветки');
 }
 
 // 1а. Версии стилей и скриптов в адресах (TASK-qa.md, 4.3; tools/bump.mjs): у каждого assets/*.css|js во всех HTML —
@@ -203,7 +211,7 @@ async function objBox(page) {
   await page.evaluate(() => document.querySelectorAll('.obj-top, .obj-foot, [data-pt-canvas], .ck').forEach((e) => { e.style.visibility = ''; }));
   return { box: [0, b[0] + 6, 0, b[1] + 6], top: g.top, cap: g.cap };
 }
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: process.env.PTH_CHECK_GPU==='1' && process.platform==='win32' ? ['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // активный принцип «04 / 05» — по data-slot панели (его ставит модуль)
 const idx = (page) => page.evaluate(() => '0' + document.querySelector('[data-obj]').dataset.slot + ' / 05');
 // --acc панели: в CSS он @property <color>, поэтому getComputedStyle отдаёт rgb()
@@ -281,7 +289,7 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     if (!/Сайты, интеграции ?и автоматизация/.test(lx.h1)) bad.push(`H1 «${lx.h1}»`);
     if (!lx.nbsp) bad.push('в H1 нет неразрывных пробелов');
     if (lx.trust !== 3) bad.push(`строка доверия: пунктов ${lx.trust}`);
-    if (lx.nav !== 'Что делаем,Работы,Готовые решения,Как работаем') bad.push(`меню: ${lx.nav}`);
+    if (lx.nav !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Статьи':''))) bad.push(`меню: ${lx.nav}`);
     if (lx.name !== 'Холодный расчёт' || lx.aria !== 'Хрустальный ферзь') bad.push(`подпись панели «${lx.name}», aria-label «${lx.aria}»`);
     if (bad.length) fail('шапка и первый экран: ' + bad.join('; '));
     else console.log('  ✓ ссылки и тексты: Telegram → t.me/dragonborne0, нет href="#", H1, строка доверия, меню, подпись панели');
@@ -380,7 +388,7 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     await go(py + 100); const b2 = await bar();
     await go(py + 400); const b3 = await bar();
     if (b0.on || !b1.on || !b2.on || !b3.on) fail(`липкая шапка: в первом экране ${b0.on}, вниз ${b1.on}, вверх ${b2.on}, снова вниз ${b3.on}`);
-    else if (b2.hrefs !== 'services,cases,automations,process') fail(`липкая шапка: пункты меню ведут на ${b2.hrefs}`);
+    else if (b2.hrefs !== ('services,cases,automations,process'+(blogInMenu?',/blog/':''))) fail(`липкая шапка: пункты меню ведут на ${b2.hrefs}`);
     else console.log('  ✓ липкая шапка: скрыта вверху, при прокрутке видна в обе стороны; пункты меню — на страницы');
   }
   if (tag === 'm390') {
@@ -412,7 +420,7 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     if (!m1.on || !m1.lock || !m1.inMenu || exp !== 'true') bad.push(`открытие: ${JSON.stringify(m1)}, aria-expanded ${exp}`);
     if (under !== 'hidden') bad.push('под открытым меню видна страница (светлое пятно)');
     if (m2.on || m2.lock || !back) bad.push(`Esc: меню ${m2.on ? 'открыто' : 'закрыто'}, фокус на кнопке ${back}`);
-    if (m3.on || mh !== 'services,cases,automations,process') bad.push(`пункт меню: меню ${m3.on ? 'открыто' : 'закрыто'}, пункты ведут на ${mh}`);
+    if (m3.on || mh !== ('services,cases,automations,process'+(blogInMenu?',/blog/':''))) bad.push(`пункт меню: меню ${m3.on ? 'открыто' : 'закрыто'}, пункты ведут на ${mh}`);
     if (m4.lang !== 'en') bad.push(`RU/EN в меню: lang=${m4.lang}`);
     if (bad.length) fail('меню на телефоне: ' + bad.join('; '));
     else console.log('  ✓ меню на телефоне: открывается, Esc закрывает и возвращает фокус, пункт ведёт к секции, RU/EN переключает язык');
@@ -443,12 +451,12 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     const ru0 = await page.evaluate(textSnap);
     await page.click('[data-lang="en"]');
     await run(1500); await shot('lang-en-morph');
-    // посреди смены гаснет всё сразу, а не только текст: шапка, рамка панели, подпись, объект
+    // при смене языка сохраняем закреплённую шапку, проверяем затухание панели
     await page.waitForTimeout(300);
     const mid = await page.evaluate(() => { const h = document.querySelector('[data-sec="hero"]'), o = document.querySelector('[data-obj]'), op = (q) => getComputedStyle(document.querySelector(q)).opacity;
       return { done: h.classList.contains('s-done'), border: getComputedStyle(o).borderTopColor, gl: op('[data-sec="hero"] canvas[data-gl]'), cap: op('.obj-cap'), hdr: op('.hero-hdr .nav a'), lang: getComputedStyle(document.querySelector('.hero-hdr .lang')).borderTopColor }; });
-    if (mid.done || mid.border !== 'rgba(0, 0, 0, 0)' || mid.gl !== '0' || mid.cap !== '0' || mid.hdr !== '0' || mid.lang !== 'rgba(0, 0, 0, 0)') fail(`посреди смены языка погасло не всё: ${JSON.stringify(mid)}`);
-    else console.log('  ✓ посреди смены языка погасло всё: текст, шапка, рамки, подпись и объект панели');
+    if (mid.done || mid.border !== 'rgba(0, 0, 0, 0)' || mid.gl !== '0' || mid.cap !== '0' || mid.hdr !== '1' || mid.lang !== 'rgba(188, 211, 222, 0.24)') fail(`при смене языка шапка должна оставаться видимой, панель — гаснуть: ${JSON.stringify(mid)}`);
+    else console.log('  ✓ при смене языка шапка остаётся видимой, панель гаснет');
     await run(2500); await shot('lang-en');
     const en = await page.evaluate(() => ({ lang: document.documentElement.lang, url: location.search, swap: document.querySelectorAll('.s-swap').length }));
     const nd = await page.evaluate(notDoneVisible), left = await page.evaluate(cyrillic), hid = await page.evaluate(hiddenVisible);
@@ -541,14 +549,14 @@ console.log('\nглавная: блок «Услуги», скрытые «Це�
   if (r.glyphs !== 7 || r.icons) bad.push(`рисунков в карточках ${r.glyphs}, иконок в квадратах ${r.icons}`);
   if (r.process || r.procLinks.length !== 4 || r.procLinks.some((h) => h !== 'process') || r.contact !== 'Контакт') bad.push(`«Как работаем»: секция ${r.process}, ссылки ${r.procLinks.join(', ')}, контакт «${r.contact}»`);
   const sv = readFileSync(path.join(root, 'services.html'), 'utf8');
-  if ((sv.match(/class="glyph glyph-mini"/g) || []).length !== 7 || /svc-ic/.test(sv) || (sv.match(/<a href="process"[^>]*>Как работаем<\/a>/g) || []).length !== 4) bad.push('страница услуг: семь мини-рисунков (шесть направлений и редизайн), нет иконок, «Как работаем» → process.html (три меню и подвал)');
+  if ((sv.match(/class="glyph glyph-mini"/g) || []).length !== 8 || /svc-ic/.test(sv) || (sv.match(/<a href="process"[^>]*>Как работаем<\/a>/g) || []).length !== 4) bad.push('страница услуг: восемь мини-рисунков (семь направлений и редизайн), нет иконок, «Как работаем» → process.html (три меню и подвал)');
   for (const f of readdirSync(path.join(root, 'assets')).filter((x) => x.endsWith('.js'))) if (/addEventListener\(\s*['"](before)?unload['"]/.test(readFileSync(path.join(root, 'assets', f), 'utf8'))) bad.push(`${f}: unload / beforeunload отключает кэш «Назад»`);
   const sm = readFileSync(path.join(root, 'sitemap.xml'), 'utf8'), rb = readFileSync(path.join(root, 'robots.txt'), 'utf8');
-  if (['', 'services', 'cases', 'automations', 'automation', 'process', 'sites', 'bitrix24', 'ai', 'apps', 'servers', 'care'].some((u) => !sm.includes(`<loc>https://privatechouse.ru/${u}</loc>`)) || (sm.match(/hreflang="en"/g) || []).length !== 22 || /404/.test(sm)) bad.push('sitemap.xml: нет страницы или EN-версии (или есть 404)');
+  if (registry.some(({url}) => !sm.includes(`<loc>https://privatechouse.ru${url}</loc>`)) || (sm.match(/hreflang="en"/g) || []).length !== registry.filter(r=>r.alternate).length || /<loc>[^<]*\/404<\/loc>/.test(sm)) bad.push('sitemap.xml: нет страницы или EN-версии (или есть 404)');
   if (!/User-agent: \*/.test(rb) || !/Sitemap: https:\/\/privatechouse\.ru\/sitemap\.xml/.test(rb)) bad.push('robots.txt');
   await page.close();
   if (bad.length) fail('главная: ' + bad.join('; '));
-  else console.log('  ✓ «Делаем один раз. Держим всегда.»: шесть карточек с рисунками на существующие якоря services.html, «Все услуги», без старых пунктов и иконок в квадратах; «Цены» в <template>; «Как работаем» → process.html (три меню и подвал), контакт без номера; нет objects.html и unload; canonical, sitemap.xml, robots.txt');
+  else console.log('  ✓ На главной семь карточек услуг, на странице услуг восемь рисунков. Цены в <template>, «Как работаем» в меню и подвале. Проверены canonical, sitemap.xml и robots.txt');
 }
 
 // Страница услуг: как главная — сборка всех секций на трёх ширинах RU и двух EN, ошибки консоли, кириллица в EN.
@@ -581,8 +589,32 @@ for (const [w, h, tag, lang] of [[1440, 900, 's1440', 'ru'], [1700, 930, 's1700'
     const p1 = await page.evaluate(() => document.querySelector('[data-pult]').className);
     if (!/is-mini/.test(p0.cls) || /is-off/.test(p0.cls) === p0.ok || !/is-off/.test(p1)) bad.push(`↻ на телефоне: в первом экране «${p0.cls}» (место ${p0.ok ? 'свободно' : 'занято'}), ниже «${p1}»`);
   }
+  const checkServiceTab = async (id) => {
+    const state = await page.evaluate(() => {
+      const buttons = [...document.querySelectorAll('[data-service-switch] button')];
+      return buttons.map(button => {
+        const key = button.getAttribute('aria-controls'), panel = document.getElementById(key);
+        return [key, button.getAttribute('aria-pressed'), !!button.offsetWidth, !!panel?.offsetWidth];
+      });
+    });
+    const expected = ['service-monthly', 'service-once'].map(key => [key, String(id === key), true, id === key]);
+    if (JSON.stringify(state) !== JSON.stringify(expected)) bad.push('формат ' + id + ': ' + JSON.stringify(state));
+  };
+  await checkServiceTab('service-monthly');
   const secs = await page.evaluate(() => [...document.querySelectorAll('[data-sec]')].map((s) => s.dataset.sec));
+  if (secs.join(',') !== 'hero,process,automation,integrations,ai,care,subs,sites,redesign,apps,servers,after,faq,contact,foot') bad.push('порядок секций: ' + secs.join(','));
   for (const name of secs.slice(1)) {
+    if (name === 'sites') {
+      // Пока активна «Ежемесячно», разовые услуги штатно скрыты и не должны собираться.
+      const monthly = await page.evaluate(() => ({
+        hidden: [...document.querySelectorAll('#service-monthly .sec.s-done .ptx')].filter(el => el.offsetParent && getComputedStyle(el).opacity === '0').length,
+        overflow: document.documentElement.scrollWidth - innerWidth
+      }));
+      if (monthly.hidden || monthly.overflow > 1) bad.push('ежемесячные услуги: ' + JSON.stringify(monthly));
+      await page.click('[data-service-switch] [aria-controls="service-once"]');
+      await checkServiceTab('service-once');
+      if (await page.evaluate(() => location.hash) !== '#projects') bad.push('разовый формат не установил #projects');
+    }
     await page.evaluate((n) => { const el = document.querySelector(`[data-sec="${n}"]`); window.scrollTo({ top: el.getBoundingClientRect().top + scrollY - 40, behavior: 'instant' }); }, name);
     await page.waitForTimeout(200); await run(3600);
     if (!(await done(name))) bad.push(`${name} не собралась за 3.6 с`);
@@ -602,10 +634,10 @@ for (const [w, h, tag, lang] of [[1440, 900, 's1440', 'ru'], [1700, 930, 's1700'
       return { missing, errs: ld.filter((x) => x.error).length, types: ld.map((x) => x['@type']).join(','), offers: org && org.hasOfferCatalog ? org.hasOfferCatalog.itemListElement.length : 0, faqOk: qs.length === 9 && qs.join('#') === sums.join('#'), qs: qs.length, sums: sums.length };
     });
     if (st.missing.length) bad.push(`якоря без цели: ${st.missing.join(', ')}`);
-    if (st.errs || st.types !== 'BreadcrumbList,Organization,FAQPage' || st.offers !== 6 || !st.faqOk) bad.push(`JSON-LD: ошибок ${st.errs}, типы ${st.types}, услуг ${st.offers}, вопросы ${st.qs} / ${st.sums}, совпадают ${st.faqOk}`);
+    if (st.errs || st.types !== 'BreadcrumbList,Organization,FAQPage' || st.offers !== 7 || !st.faqOk) bad.push(`JSON-LD: ошибок ${st.errs}, типы ${st.types}, услуг ${st.offers}, вопросы ${st.qs} / ${st.sums}, совпадают ${st.faqOk}`);
     // якоря шапки и переходов: модуль встаёт под липкой шапкой с зазором (scroll-margin-top 88), а не под неё
     const tops = [];
-    for (const id of ['projects', 'sites', 'apps', 'servers', 'subscription', 'care', 'automation', 'ai']) {
+    for (const id of ['projects', 'sites', 'redesign', 'apps', 'servers', 'subscription', 'automation', 'integrations', 'ai', 'care']) {
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(80); await run(200);
       await page.click(`a[href="#${id}"]`); await run(2400); await page.waitForTimeout(60);
       tops.push([id, await page.evaluate((i) => Math.round(document.getElementById(i).getBoundingClientRect().top), id)]);
@@ -652,6 +684,8 @@ for (const w of [1440, 390]) {
   await page.addStyleTag({ content: 'canvas{display:none!important}' });
   await page.evaluate(() => document.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = 'eager'; })); await page.waitForTimeout(300);
   await fullShot(page, path.join(shots, `services-${w}.png`));
+  await page.click('[data-service-switch] [aria-controls="service-once"]');
+  await fullShot(page, path.join(shots, `services-once-${w}.png`));
   await ctx.close();
 }
 
@@ -755,7 +789,7 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
       const body = body0.replace(/<div class="sm-pop"[\s\S]*?class="sm-all">[^<]*<\/a><\/div>/, '').replace(/<div class="menu-sv">[\s\S]*?<\/div>/, '');
       const as = [...body.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)];
       const got = as.map((m) => m[1]).join(','), names = as.map((m) => m[3]).join(','), cur = as.findIndex((m) => /aria-current="page"/.test(m[2]));
-      if (got !== MENU[f].join(',') || names !== 'Что делаем,Работы,Готовые решения,Как работаем') bad.push(`${f} ${kind}: ${names} → ${got}`);
+      if (got !== [...MENU[f], ...(blogInMenu?['/blog/']:[])].join(',') || names !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Статьи':''))) bad.push(`${f} ${kind}: ${names} → ${got}`);
       if (cur !== (f in CUR ? CUR[f] : -1)) bad.push(`${f} ${kind}: текущий пункт ${cur}`);
     }
     for (const w of ['flow-lock', 'Поток', 'Сетевой сервис', 'data-hidden-section="integrations"']) if (src[f].includes(w)) bad.push(`${f}: «${w}»`);
@@ -765,8 +799,8 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
   PAGES.forEach((f) => { if (foot(f) !== f0) bad.push(`${f}: подвал отличается от главной`); });
   const fl = [...f0.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !/t\.me|max\.ru|wa\.me|^tel:|^mailto:|^#top$|^#about$|^privacy$|^$/.test(h));
   const sid = idsOf('services.html');
-  fl.forEach((h) => { const [p0, id] = h.split('#'), pg = p0 + '.html'; if (!PAGES.includes(pg) || (id && !(pg === 'services.html' ? sid : idsOf(pg)).has(id))) bad.push(`подвал: ссылка ${h} ведёт в никуда`); });
-  if (fl.join(',') !== 'services,cases,automations,process,services#faq,sites,apps,servers,care,automation,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
+  fl.forEach((h) => { if (h === '/blog/') return; const [p0, id] = h.split('#'), pg = p0 + '.html'; if (!PAGES.includes(pg) || (id && !(pg === 'services.html' ? sid : idsOf(pg)).has(id))) bad.push(`подвал: ссылка ${h} ведёт в никуда`); });
+  if (fl.join(',') !== 'services,cases,automations,process,'+(blogInMenu?'/blog/,':'')+'services#faq,sites,apps,servers,care,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
   // меню на 1024–1280 — одна строка и не наезжает на логотип и кнопки (RU и EN)
   for (const f of ['index.html', 'cases.html', 'process.html']) for (const lang of ['', '?lang=en']) for (const w of [1024, 1199, 1200, 1280]) {
     const page = await browser.newPage({ viewport: { width: w, height: 800 } });
@@ -807,9 +841,9 @@ console.log('\nуслуги без кейсов, главная: «Кейсы» 
     if (r.len > lim) bad.push(`услуги ${w}: ${r.len.toFixed(2)} экрана (не больше ${lim})`);
     // «Стоимость» до цен владельца нет нигде (TASK-review.md 4.3: «фиксированная» ничего не сообщала)
     if (r.cost) bad.push(`услуги: «Стоимость» — ${r.cost}`);
-    if (r.cases !== 'sites,automation,automation' || r.cases.split(',').some((c) => !filtersC.has(c))) bad.push(`услуги: «Кейсы: …» → ${r.cases}`);
+    if (r.cases !== 'automation,automation,automation,sites' || r.cases.split(',').some((c) => !filtersC.has(c))) bad.push(`услуги: «Кейсы: …» → ${r.cases}`);
     const tp = r.tpl.split(',').map((x) => x.split('#')[1]);
-    if (tp.join(',') !== 'site-leads,b24-report,seo-report,price-monitor,voice-task,reviews,avito-bot' || tp.some((x) => !aid.has(x)) || r.all !== 2) bad.push(`услуги: «Готовые решения» ${r.tpl}, «Все готовые решения» ${r.all}`);
+    if (tp.join(',') !== 'voice-task,reviews,catalog,price-monitor,site-leads,b24-report,seo-report,price-monitor,voice-task,reviews,avito-bot' || tp.some((x) => !aid.has(x)) || r.all !== 3) bad.push(`услуги: «Готовые решения» ${r.tpl}, «Все готовые решения» ${r.all}`);
     if (r.rows !== 2) bad.push('услуги: заголовки групп #projects / #subscription — не тонкие строки с отступом 88 px');
     if (w === 1440) console.log(`  · услуги: ${r.len.toFixed(2)} экрана на 1440`); else console.log(`  · услуги: ${r.len.toFixed(2)} экрана на 390`);
     await ctx.close();
@@ -891,15 +925,15 @@ console.log('\nкейсы и готовые автоматизации');
     }
     return out;
   };
-  // --- cases.html (TASK-works): две группы — «Сайты» (два сайта и демо последней) и «Автоматизация и AI»; фильтра и NDA нет
+  // --- cases.html (TASK-works): четыре группы и демо; фильтра и NDA нет
   let page = await open('cases.html'), st;
   await page.clock.runFor(4000);
   const grp = await page.evaluate(() => [...document.querySelectorAll('[data-sec^="cases"]')].map((g) => g.dataset.sec + ':' + g.querySelector('h2').textContent.replace(/\s+/g, ' ').trim() + ':' + [...g.querySelectorAll('.obj-grid > .obj')].map((c) => c.id).join(',')));
-  const G = ['cases:Сайты:case-resonara,case-antares,case-demo', 'cases-app:Приложения:case-istok', 'cases-auto:Автоматизация и AI:case-call-audit,case-tg-crm,case-catalog,case-agents,case-seo-report,case-studio-os,case-tg-sales'];
+  const G = ['cases:Сайты:case-resonara,case-antares,case-demo', 'cases-app:Приложения:case-istok', 'cases-auto:Автоматизация и AI:case-call-audit,case-tg-crm,case-catalog,case-agents,case-seo-report,case-studio-os,case-tg-sales', 'cases-servers:Серверные работы:case-vps-recovery'];
   if (grp.join(' | ') !== G.join(' | ')) bad.push(`кейсы, группы: ${grp.join(' | ')}`);
   const caseIds = G.map((g) => g.split(':')[2]).join(',').split(',').filter((x) => x !== 'case-demo');
   const old = await page.evaluate(() => ({ f: document.querySelectorAll('[data-filter], [data-filters], [data-cat], #case-nda').length, js: !!document.querySelector('script[src*="filter.js"]'), g3: document.querySelectorAll('[data-sec^="cases"] .obj-grid-3').length }));
-  if (old.f || old.js || old.g3 !== 3) bad.push(`кейсы: остатки фильтра / NDA ${old.f}, filter.js ${old.js}, сеток в 3 колонки ${old.g3}`);
+  if (old.f || old.js || old.g3 !== G.length) bad.push(`кейсы: остатки фильтра / NDA ${old.f}, filter.js ${old.js}, сеток в 3 колонки ${old.g3}`);
   const tpl = await page.evaluate(() => { const t = document.querySelector('template[data-hidden-cases]'); return t ? [...t.content.querySelectorAll('.obj')].map((c) => c.querySelector('canvas').dataset.flow + ':' + c.querySelector('.win-tag').textContent.trim()).join(',') : ''; });
   const tplIn = await page.evaluate(() => (document.querySelector('template[data-hidden-cases]') || {}).closest?.('[data-sec]')?.dataset.sec);
   if (tpl !== 'ai-gateway:Инфраструктура · Cloudflare' || tplIn !== 'cases-auto') bad.push(`скрытые кейсы: ${tpl} в ${tplIn}`);
@@ -915,13 +949,13 @@ console.log('\nкейсы и готовые автоматизации');
     page.errs.forEach((e) => bad.push(`cases.html#${h}: ` + e));
     await page.close();
   }
-  // без JS: видны все карточки обеих групп
+  // без JS: видны все карточки четырёх групп и демо
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
     const pg = await ctx.newPage();
     await pg.goto(BASE + 'cases.html');
     const r = await pg.locator('[data-sec^="cases"] .obj-grid > .obj').evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').length);
-    if (r !== 10) bad.push(`без JS: видно карточек ${r} (нужно 10)`);
+    if (r !== caseIds.length + 1) bad.push(`без JS: видно карточек ${r} (нужно ${caseIds.length + 1})`);
     await ctx.close();
   }
   // --- automations.html
@@ -938,10 +972,9 @@ console.log('\nкейсы и готовые автоматизации');
   if (st.vis.join(',') !== 'b24-report,seo-report,price-monitor' || st.always !== 'your-process' || st.hash !== '#f-reports') bad.push(`каталог, «Отчёты»: ${JSON.stringify(st)}`);
   bad.push(...(await flowsOk(page)).map((x) => 'каталог «Отчёты» ' + x));
   await page.click('[data-filter=""]'); await page.clock.runFor(800);
-  // TASK-faq-panel.md: вопросов на странице нет — плашка открывает общую панель сразу на группе «Подписка и шаблоны»; FAQPage — только
-  // на услугах (один ответ не размечаем на двух страницах)
+  // Отдельные вопросы каталога привязаны к видимой панели и её FAQPage.
   const faq = await page.evaluate(() => ({ types: [...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => JSON.parse(x.textContent)['@type']).join(','), plate: (document.querySelector('#faq [data-faq-open]') || {}).dataset?.faqOpen, n: document.querySelectorAll('[data-faq] .fq').length, old: document.querySelectorAll('.sv-q').length }));
-  if (faq.types !== 'BreadcrumbList' || faq.plate !== 'faq-sub' || faq.n !== 9 || faq.old) bad.push(`каталог, вопросы: ${JSON.stringify(faq)}`);
+  if (faq.types !== 'BreadcrumbList,Service,FAQPage' || faq.plate !== 'faq-sub' || faq.n !== 5 || faq.old) bad.push(`каталог, вопросы: ${JSON.stringify(faq)}`);
   // сроков нет; цена — только «от 5 000 ₽» (TASK-prices.md: шаг «Работает»; вопросы — в панели, она скрыта)
   const atext = await page.evaluate(() => document.body.innerText);
   if (/\d+\s*(дн|час|недел)/.test(atext)) bad.push('каталог: сроки в тексте');
@@ -1077,8 +1110,17 @@ console.log('\nтексты и типографика (TASK-polish.md)');
       const body = [...document.querySelectorAll('.sec:not(.foot)')].map((s) => s.innerText).join('\n');
       const words = (body.match(/[A-Za-zА-Яа-яЁё0-9]+/g) || []).length, dashes = (body.match(/—/g) || []).length;
       const phr = ['а не на баннерах', 'Коротко о', 'Каждый проект', 'без шаблонов'].filter((x) => body.includes(x));
-      // исключение — «Каталог, который заполняется сам»: название кейса из TASK-cases-panel.md, тексты владельца финальные
-      const which = [...document.querySelectorAll('h2, h3, .obj-h')].map((x) => nb(x.textContent)).filter((t) => /, котор/.test(t) && t !== 'Каталог, который заполняется сам');
+      // Фиксируем согласованные названия ровно в трёх местах. Новый заголовок с таким оборотом остаётся ошибкой.
+      const fixed = new Map([
+        ['#cp-t-catalog', 'Каталог, который заполняется сам'],
+        ['#case-catalog .obj-h', 'Каталог, который заполняется сам'],
+        ['#cp-t-istok', '«Исток» — восстановили приложение, которое осталось на одном телефоне']
+      ]);
+      const which = [...document.querySelectorAll('h2, h3, .obj-h')].filter(el => /, котор/.test(nb(el.textContent)) &&
+        ![...fixed].some(([sel, title]) => el.matches(sel) && nb(el.textContent) === title)).map(el => nb(el.textContent));
+      if (document.querySelector('[data-cp]')) {
+        for (const [sel, title] of fixed) if (nb(document.querySelector(sel)?.textContent || '') !== title) which.push('изменён ' + sel);
+      }
       return { heads, tpl, aria, txt, an, it, numK, mono: 100 * mono / Math.max(1, chars), dash: 100 * dashes / Math.max(1, words), phr, which, h1: nb(document.querySelector('h1').textContent) };
     });
     const tag = f + (lang ? ' EN' : '');
@@ -1162,7 +1204,7 @@ console.log('\nструктура: услуги, «Как работаем», с
       proc: [...document.querySelectorAll('[data-sec="process"] a')].filter((a) => a.getAttribute('href') === 'process').length,
       steps: document.querySelectorAll('[data-sec="process"] .sv-step').length, care: !!document.querySelector('#after a[href="care"]'),
       sm: ['after', 'sub-how', 'process'].map((i) => getComputedStyle(document.getElementById(i).querySelector('[style*="scroll-margin-top"]') || document.getElementById(i)).scrollMarginTop).join(',') }));
-    if (r.order !== 'hero,process,sites,redesign,apps,servers,after,care,integrations,automation,ai,subs,faq,contact,foot') bad.push(`услуги: порядок ${r.order}`);
+    if (r.order !== 'hero,process,automation,integrations,ai,care,subs,sites,redesign,apps,servers,after,faq,contact,foot') bad.push(`услуги: порядок ${r.order}`);
     if (r.after !== 3 || r.subs !== 3 || r.h2.includes('После запуска') || r.q !== 9 || r.quit || r.proc !== 1 || r.steps !== 4 || !r.care || r.sm !== '88px,88px,88px') bad.push(`услуги: ${JSON.stringify({ after: r.after, subs: r.subs, q: r.q, quit: r.quit, proc: r.proc, steps: r.steps, care: r.care, sm: r.sm })}`);
     await page.close();
   }
@@ -1173,19 +1215,21 @@ console.log('\nструктура: услуги, «Как работаем», с
     const page = await ctx.newPage();
     await page.goto(BASE + 'process.html'); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
     const r = await page.evaluate(() => {
-      const ids = ['sites', 'servers', 'care', 'integrations', 'automation'];
+      const ids = ['sites', 'servers', 'care', 'automation'];
       return { dirs: ids.map((i) => { const s = document.getElementById(i); return s ? `${i}:${s.querySelectorAll('.sv-step').length}:${s.querySelectorAll('.tp-need').length}:${s.querySelector('h2') ? 1 : 0}` : i + ':нет'; }).join(' '),
         links: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')).filter((x) => !/^(https?:|tel:|mailto:|en\/|#top$|\?lang|\.\/)/.test(x) && !/\?lang=/.test(x)),
         len: document.documentElement.scrollHeight / innerHeight, cur: [...document.querySelectorAll('[aria-current="page"]')].map((a) => a.textContent.trim()).join(','),
-        h1: document.querySelector('h1').textContent.replace(/\s+/g, ' ').trim(), alias: ['apps', 'ai'].map((i) => { const e = document.getElementById(i); return e ? i + '>' + e.closest('[data-sec]').id : i + ':нет'; }).join(' '),
+        h1: document.querySelector('h1').textContent.replace(/\s+/g, ' ').trim(), alias: ['apps', 'integrations', 'ai'].map((i) => { const e = document.getElementById(i); return e ? i + '>' + e.closest('[data-sec]').id : i + ':нет'; }).join(' '),
         secs: document.querySelectorAll('[data-sec^="p-"]').length };
     });
     if (w === 1440) {
-      if (r.dirs !== 'sites:5:1:1 servers:5:1:1 care:5:1:1 integrations:5:1:1 automation:5:1:1' || r.secs !== 5 || r.alias !== 'apps>sites ai>automation') bad.push(`process.html: направления ${r.dirs}, секций ${r.secs}, якоря ${r.alias}`);
+      if (r.dirs !== 'sites:5:1:1 servers:5:1:1 care:5:1:1 automation:5:1:1' || r.secs !== 4 || r.alias !== 'apps>sites integrations>automation ai>automation') bad.push(`process.html: направления ${r.dirs}, секций ${r.secs}, якоря ${r.alias}`);
       if (r.h1 !== 'Как мы работаем.' || !/Как работаем/.test(r.cur)) bad.push(`process.html: H1 «${r.h1}», текущий пункт ${r.cur}`);
       r.links.forEach((x) => {
         const [p0, id] = x.split('#'), pg = p0 && !/\.html$/.test(p0) ? p0 + '.html' : p0;
-        const ok = !pg ? pid.has(id) : pg === 'automations.html' && /^f-/.test(id || '') ? true : pg === 'privacy.html' ? !id : PAGES.includes(pg) && (!id || idsOf(pg).has(id));
+        const ok = x === 'assets/founder.webp' ? existsSync(path.join(root, x))
+          : x === '/blog/' ? blogInMenu && existsSync(path.join(root, 'blog/index.html'))
+          : !pg ? pid.has(id) : pg === 'automations.html' && /^f-/.test(id || '') ? true : pg === 'privacy.html' ? !id : PAGES.includes(pg) && (!id || idsOf(pg).has(id));
         if (!ok) bad.push(`process.html: ссылка ${x} — нет цели`);
       });
     }
@@ -1225,9 +1269,9 @@ console.log('\nструктура: услуги, «Как работаем», с
     await page.close();
   }
   const sm = readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
-  if (['', 'services', 'cases', 'automations', 'automation', 'process', 'sites', 'bitrix24', 'ai', 'apps', 'servers', 'care'].some((u) => !sm.includes(`<loc>https://privatechouse.ru/${u}</loc>`)) || (sm.match(/<url>/g) || []).length !== 25 || (sm.match(/hreflang="en"/g) || []).length !== 24 || !/<url>\s*<loc>https:\/\/privatechouse\.ru\/privacy(\.html)?<\/loc>\s*(<lastmod>[\d-]+<\/lastmod>\s*)?<\/url>/.test(sm)) bad.push('sitemap.xml: не пять страниц и пять английских с парами');
+  if (registry.some(({url}) => !sm.includes(`<loc>https://privatechouse.ru${url}</loc>`)) || (sm.match(/<url>/g) || []).length !== registry.length || (sm.match(/hreflang="en"/g) || []).length !== registry.filter(r => r.alternate).length || !/<url>\s*<loc>https:\/\/privatechouse\.ru\/privacy<\/loc>\s*(<lastmod>[\d-]+<\/lastmod>\s*)?<\/url>/.test(sm)) bad.push('sitemap.xml: состав адресов, языковые пары или политика не совпадают с реестром');
   if (bad.length) fail('структура: ' + bad.join('; '));
-  else console.log(`  ✓ разлёта (data-pt-burst) нет нигде, у подвала — мягкий выдох; услуги — новый порядок, «Когда сайт готов» и «Как устроена подписка» по три карточки, вопросов пять; «Как работаем» — четыре секции по пять шагов, ссылки на существующие якоря (${info.join(', ')} экрана); подпись карточки — плашка Manrope 13/500 в окне; повторный переход — data-repeat (кроме первой страницы и ?intro=); sitemap — шесть адресов (политика — без EN)`);
+  else console.log(`  ✓ Услуги и подписка, девять вопросов, четыре секции по пять шагов на «Как работаем» (${info.join(', ')} экрана). Проверены подпись карточки, повторный переход, эффект подвала и все ${registry.length} адресов sitemap`);
 }
 // Ясность (TASK-clarity.md), часть A: на услугах «Разово» / «Ежемесячно» — крупные заголовки групп; в «Варианте 03» нет
 // пересказа сопровождения; «Как устроена подписка» — по три строки «Сайт / Сценарий / Агент» с <b>; блок порядка на
@@ -1243,13 +1287,13 @@ console.log('\nясность, часть A: заголовки групп ус�
       gh: ['projects', 'subscription'].map((i) => { const w = document.querySelector(`#${i} .gh-w`); return w ? w.textContent.trim() + ':' + Math.round(parseFloat(getComputedStyle(w).fontSize)) : i + ':нет'; }),
       oldRow: [...document.querySelectorAll('h2.mono')].map((h) => h.textContent.trim()),
       after: document.getElementById('after').textContent.replace(/\s+/g, ' '),
-      subs: [...document.querySelectorAll('#sub-how .sv-path')].map((p) => [...p.querySelectorAll('.list li')].map((li) => (li.querySelector('b') || {}).textContent || '-').join('/')),
+      subs: [...document.querySelectorAll('#sub-how .sv-path')].map(p => ['.sv-ph','.sv-pf'].map(s => p.querySelector(s)?.textContent.trim()).join(' / ')),
       proc: document.querySelector('#process h2').textContent.trim() }));
     // TASK-one-font.md: «Разово» / «Ежемесячно» — Manrope 300 clamp(34px, 3.4vw, 48px), на 1440 — 48 (был курсив 44–72)
     if (r.gh.join(',') !== 'Разово:48,Ежемесячно:48') bad.push(`услуги: заголовки групп ${r.gh.join(', ')}`);
     if (r.oldRow.length) bad.push(`услуги: остались мелкие заголовки групп ${r.oldRow.join(', ')}`);
     if (/Хостинг в\s+России и\s+SSL|Техническая часть 152/.test(r.after)) bad.push('услуги: «Вариант 03» пересказывает сопровождение');
-    if (r.subs.join(' | ') !== 'Сайт/Сценарий/Агент | Сайт/Сценарий/Агент | Сайт/Сценарий/Данные') bad.push(`услуги: «Как устроена подписка» ${r.subs.join(' | ')}`);
+    if (r.subs.join(' | ') !== 'Размещение и запуск / На нашей инфраструктуре | Поддержка по вашей услуге / 30 дней с запуска | Данные остаются вашими / Передача данных') bad.push(`услуги: «Что входит в подписку» ${r.subs.join(' | ')}`);
     if (r.proc !== 'Порядок работы') bad.push(`услуги: блок порядка — «${r.proc}»`);
     await page.close();
   }
@@ -1269,14 +1313,14 @@ console.log('\nясность, часть A: заголовки групп ус�
       const r = await page.evaluate(() => ({
         rows: [...document.querySelectorAll('.sv-fl')].map((n) => new Set([...n.querySelectorAll('a')].map((a) => Math.round(a.getBoundingClientRect().top))).size + (n.children.length === 4 ? ':' + new Set([...n.children].map((a) => Math.round(a.getBoundingClientRect().left))).size : '')),
         heads: [...document.querySelectorAll('.pr-head')].map((h) => { const t = h.querySelector('.sv-t').getBoundingClientRect(), g = h.querySelector('.sv-lab').getBoundingClientRect(); return g.top >= t.bottom - 1 ? 1 : 0; }) }));
-      // TASK-polish-3.md, 4: у «Разово» на услугах четыре направления — на телефоне сеткой 2 × 2 (2 строки, 2 столбца), остальное — строкой
-      if (r.rows.join(',') !== (f === 'services.html' ? '2:2,1' : '1,1')) bad.push(`${f} ${w}: строки направлений в сводке ${r.rows.join(',')}`);
+      // На услугах по четыре направления в каждом формате, на телефоне обе группы сеткой 2 × 2.
+      if (r.rows.join(',') !== (f === 'services.html' ? '2:2,2:2' : '1,2')) bad.push(`${f} ${w}: строки направлений в сводке ${r.rows.join(',')}`);
       if (r.heads.some((x) => !x)) bad.push(`${f} ${w}: рисунок не под названием в шапках ${r.heads.join('')}`);
     }
     await page.close();
   }
   if (bad.length) fail('ясность A: ' + bad.join('; '));
-  else console.log('  ✓ «Разово» / «Ежемесячно» — крупные заголовки групп, «Вариант 03» без пересказа, подписка — «Сайт / Сценарий / Агент», «Порядок работы», «Нужно от вас» 14 / 15 px, на 390 и 414 сводка в одну строку и рисунок под названием');
+  else console.log('  ✓ Проверены заголовки форматов, три условия подписки, порядок работы, мобильная сводка и положение рисунков на 390 и 414 px');
 }
 // Ясность, B1–B3: фильтры с FLIP-анимацией (через 700 мс у видимых карточек нет transform, resize — один раз и после
 // анимаций; reduced motion — сразу; считаются только анимации фильтра — WAAPI, не CSS-переходы сборки); якорь на этой же странице и с другой — отклик на цели (.pt-arrive); подпись карточки —
@@ -1348,11 +1392,13 @@ console.log('\nясность, B1–B3: фильтры и якоря с аним
       for (let k = 0; k < 120; k++) { await new Promise((r) => setTimeout(r, 25)); if (Math.abs(el.getBoundingClientRect().top - 88) < 2) return Math.round(performance.now() - t0); }
       return -1;
     });
-    await page.waitForTimeout(300);
+    // Сама прокрутка проверяется независимо от отложенной подсветки (650 мс).
+    await page.waitForFunction(() => window.__arr.includes('care'), undefined, {timeout: 2200}).catch(() => {});
     const a = await page.evaluate(() => window.__arr);
-    if (t < 0 || t > 1000) bad.push(`услуги: якорь «Сопровождение» доехал за ${t} мс (не больше 950)`);
+    if (t < 0 || t > 1000) bad.push(`услуги: якорь «Сопровождение» доехал за ${t} мс (не больше 1000)`);
     if (!a.includes('care')) bad.push(`услуги: у #care нет отклика по прибытии (${a.join(',')})`);
-    await page.evaluate(() => { window.__arr = []; document.querySelector('.sv-fw[href="#subscription"]').click(); }); await page.waitForTimeout(1300);
+    await page.evaluate(() => { window.__arr = []; document.querySelector('.sv-fw[href="#subscription"]').click(); });
+    await page.waitForFunction(() => window.__arr.includes('gh-w'), undefined, {timeout: 2600}).catch(() => {});
     const b = await page.evaluate(() => window.__arr);
     if (!b.includes('gh-w')) bad.push(`услуги: «Ежемесячно» — нет отклика заголовка группы (${b.join(',')})`);
     await page.close();
@@ -1621,22 +1667,23 @@ console.log('\nревью, 4: тексты');
 {
   const bad = [], strip = (h) => h.replace(/&nbsp;/g, ' ');
   const I = readFileSync(path.join(root, 'assets', 'i18n.js'), 'utf8'), HO = readFileSync(path.join(root, 'assets', 'hero-objects.js'), 'utf8');
-  for (const f of PAGES) if (/ИИ/.test(src[f])) bad.push(`${f}: «ИИ»`);
-  if (/ИИ/.test(I) || /'Безопасность'/.test(HO)) bad.push('i18n.js / hero-objects.js: «ИИ» или «Безопасность»');
+  const searchTitle = 'Внедрение ИИ для бизнеса: помощники и разбор звонков | Private Technology House';
+  for (const f of PAGES) if (/ИИ/.test(src[f].replaceAll(searchTitle,''))) bad.push(`${f}: «ИИ»`);
+  if (/ИИ/.test(I.replaceAll(searchTitle,'')) || /'Безопасность'/.test(HO)) bad.push('i18n.js / hero-objects.js: «ИИ» или «Безопасность»');
   const D = 'Студия полного цикла: сайты-презентации от 59 000 ₽, интеграции Битрикс24 и Telegram, автоматизация и AI-ассистенты от 5 000 ₽ в месяц. Работаем по всей России, смета до старта.';
   if (!src['index.html'].includes(`<meta name="description" content="${D}">`)) bad.push('описание главной');
-  const L = 'Типовые сценарии для Битрикс24, Telegram и маркетплейсов. Выберите подходящий — подключим под ваши поля и правила.';
-  if (!strip(src['automations.html']).includes(`<span>${L}</span>`) || /Запускаем по/.test(src['automations.html'])) bad.push('лид и описание каталога');
+  const L = 'Если задача повторяется, выберите пример и сравните его со своим процессом. Настроим шаблон и проверим результат на ваших данных.';
+  if (!strip(src['automations.html']).includes(`<span>${L} <a href=`) || /Запускаем по/.test(src['automations.html'])) bad.push('лид и описание каталога');
   const sv = strip(src['services.html']);
   const meta = (id) => { const m = new RegExp(`<article[^>]*id="${id}"[\\s\\S]*?<dl class="sv-meta">([\\s\\S]*?)</dl>`).exec(sv); return m ? m[1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : ''; };
   // TASK-prices.md: первая строка условий — «Цена» (у приложений с пояснением)
   if (meta('apps') !== 'Цена от 150 000 ₽ вторая платформа +50 000 ₽, десктоп +100 000 ₽ Формат разово') bad.push(`«Приложения»: ${meta('apps')}`);
   if (meta('care') !== 'Цена от 10 000 ₽ в месяц Формат ежемесячно') bad.push(`«Сопровождение»: ${meta('care')}`);
-  const chips = (/<article[^>]*id="automation"[\s\S]*?<ul class="sv-chips"[^>]*>([\s\S]*?)<\/ul>/.exec(sv) || [])[1] || '';
+  const chips = (/<article[^>]*id="integrations"[\s\S]*?<ul class="sv-chips"[^>]*>([\s\S]*?)<\/ul>/.exec(sv) || [])[1] || '';
   // TASK-polish-3.md, 3: по 2–3 сервиса из группы, последний чип — «и любые сервисы с API» пунктиром
   if (chips.trim().replace(/&nbsp;/g, ' ').replace(/<\/li>\s*<li[^>]*>/g, ' · ').replace(/<\/?li[^>]*>/g, '') !== 'Битрикс24 · Telegram · WhatsApp · Wildberries · Ozon · Авито · Яндекс Метрика · Таблицы · и любые сервисы с API' || !/<li class="sv-etc">и любые сервисы с API<\/li>$/.test(chips.trim()) || !src['services.html'].includes('<li class="sv-etc">и&nbsp;любые сервисы с&nbsp;API</li>')) bad.push(`теги автоматизации: ${chips}`);
-  if (!/<h3 class="sv-sh">Сборка<\/h3><p class="sv-sd">[^<]*n8n/.test(strip(src['process.html']))) bad.push('инструменты на «Как работаем», шаг «Сборка»');
-  for (const f of ['sites.html', 'cases.html']) if (!strip(src[f]).includes('<span class="obj-h">Ваш сайт — следующий</span>') || !strip(src[f]).includes('<span class="obj-d">Соберём такой же под вашу компанию →</span>') || /Следующий объект/.test(src[f])) bad.push(`${f}: демо-карточка`);
+  if (!/<h3 class="sv-sh">Сборка<\/h3><p class="sv-sd">Связываем нужные сервисы/.test(strip(src['process.html']))) bad.push('инструменты на «Как работаем», шаг «Сборка»');
+  for (const f of ['sites.html', 'cases.html']) if (!strip(src[f]).includes('<span class="obj-h">Ваш сайт — следующий</span>') || !strip(src[f]).includes('<span class="obj-d">Соберём такой же под вашу компанию</span>') || !strip(src[f]).includes('Обсудить сайт') || /Следующий объект/.test(src[f])) bad.push(`${f}: демо-карточка`);
   if (!/<span class="cx-w">Защита<\/span><\/span><span class="usp-n" hidden>Защита данных<\/span>/.test(src['index.html'])) bad.push('вкладка 04 «Кодекса»');
   for (const [k, v] of [['Защита данных', 'Data protection'], ['Защита', 'Security'], ['Все направления — в двух форматах.', 'All services, two formats.'], ['Ваш сайт — следующий', 'Your site could be next'], [D, 'Full-cycle studio: presentation websites from 59,000\\u00a0₽, Bitrix24 and Telegram integrations, automation and AI assistants from 5,000\\u00a0₽ a month. We work across Russia, estimate before we start.']])
     if (!I.includes(`'${k}': '${v.replace(/'/g, "\\'")}'`)) bad.push(`EN: ${k} → ${v}`);
@@ -1760,7 +1807,7 @@ console.log('\nреквизиты и политика конфиденциаль
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     await page.goto(BASE + 'privacy.html'); await page.waitForTimeout(400);
     const d = await page.evaluate(() => ({ w: document.querySelector('.doc-in').getBoundingClientRect().width, fs: getComputedStyle(document.querySelector('.doc-in p')).fontSize, lh: parseFloat(getComputedStyle(document.querySelector('.doc-in p')).lineHeight) / 16, h2: getComputedStyle(document.querySelector('.doc-in h2')).fontSize, over: document.documentElement.scrollWidth > innerWidth + 1, menu: document.querySelectorAll('.nav > a, .nav > .nav-sv > a, .menu-nav > a').length }));
-    if (d.w > 720.5 || d.fs !== '16px' || Math.abs(d.lh - 1.7) > 0.02 || d.h2 !== '22px' || d.over || d.menu !== 12) bad.push(`privacy.html ${w}: ${JSON.stringify(d)}`);
+    if (d.w > 720.5 || d.fs !== '16px' || Math.abs(d.lh - 1.7) > 0.02 || d.h2 !== '22px' || d.over || d.menu !== (blogInMenu ? 15 : 12)) bad.push(`privacy.html ${w}: ${JSON.stringify(d)}`);
     if (errs.length) bad.push(`privacy.html ${w}: ${errs.join(' | ')}`);
     await page.close();
   }
@@ -1834,7 +1881,12 @@ console.log('\ncookie и Метрика');
     // Метрика — после первого экрана и в простое браузера (requestIdleCallback, не дольше 3 с)
     await page.goto(BASE + 'index.html'); await page.waitForTimeout(7000);
     const calls = await page.evaluate(() => { document.addEventListener('click', (e) => e.preventDefault()); document.querySelector('#contact a[href*="t.me/dragonborne0"]').click(); document.querySelector('footer .foot-ico a[href*="max.ru"]').click(); document.querySelector('footer .foot-ico a[href*="wa.me"]').click(); document.querySelector('footer .foot-ico a[href^="tel:"]').click(); document.querySelector('#contact .ct-alt a[href*="wa.me"]').click(); return (window.__ym || []).map((c) => c[1] + ':' + (c[2] || '') + ':' + JSON.stringify(c[3] || {})); });
-    if (!calls.some((c) => /^init:/.test(c)) || !calls.some((c) => /^reachGoal:tg:\{"place":"contact","text":"Хочу обсудить проект\."\}/.test(c)) || !calls.includes('reachGoal:max:{"place":"foot"}') || !calls.includes('reachGoal:wa:{"place":"foot"}') || !calls.includes('reachGoal:phone:{"place":"foot"}') || !calls.includes('reachGoal:wa:{"place":"contact"}')) bad.push(`цели: ${calls.join(' | ')}`);
+    const channelGoals = calls.filter(c => /^reachGoal:(tg|max|wa|phone|mail):/.test(c));
+    const expectedChannels = ['tg:contact', 'max:foot', 'wa:foot', 'phone:foot', 'wa:contact'].map(pair => {
+      const [channel, place] = pair.split(':');
+      return 'reachGoal:' + channel + ':' + JSON.stringify({ place, context: { service: '', format: 'общий', block: place, channel, page: '/', language: 'ru' } });
+    });
+    if (calls.filter(c => /^init:/.test(c)).length !== 1 || channelGoals.join() !== expectedChannels.join()) bad.push('неверный состав целей переходов к каналам связи');
     if (await page.$('.ck')) bad.push('при согласии плашка показана');
     await ctx.close();
   }
@@ -1875,7 +1927,7 @@ console.log('\nсвязь: подвал, «Обсудить проект», ме
     const cms = [...h.matchAll(/<div class="cm" data-cm>[\s\S]*?<\/div>\n<\/div>/g)].map((m) => m[0]);
     if (cms.length !== 2 || cms.some((c) => !/data-tg="Хочу обсудить проект\."/.test(c) || !/href="https:\/\/max\.ru\//.test(c) || !/href="https:\/\/wa\.me\/79090243995" target="_blank" rel="noopener" data-wa=/.test(c) || !/href="tel:\+79090243995"/.test(c))) bad.push(`${f}: списков «Обсудить проект» ${cms.length} или в них не все каналы`);
     const alt = (/<p class="ct-alt foot-ico">([\s\S]*?)<\/p>/.exec(h) || [])[1];
-    if ((h.match(/<img class="ic-max" src="\/?assets\/icons\/max\.svg"/g) || []).length !== (alt ? 5 : 4)) bad.push(`${f}: знак MAX не в ${alt ? 'пяти' : 'четырёх'} местах`);
+    if ((h.match(/<img class="ic-max" src="\/?assets\/icons\/max\.svg"/g) || []).length !== (f === 'index.html' ? 6 : alt ? 5 : 4)) bad.push(`${f}: знак MAX не у всех каналов`);
     if (/class="ico( fr)?" aria-label="Написать в (Telegram|Max)"/.test(h.replace(/<p class="foot-ico">[\s\S]*?<\/p>/, '').replace(/<p class="ct-alt foot-ico">[\s\S]*?<\/p>/, ''))) bad.push(`${f}: в шапке остались отдельные иконки`);
     // контакт: «Или:» — MAX, WhatsApp с черновиком, телефон, почта (TASK-mail-indexnow); Telegram в строке нет (он — главная кнопка)
     if (/data-sec="contact"/.test(h) && (!alt || [...alt.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1].replace(/max\.ru\/\S+/, 'max.ru/…')).join(' ') !== 'https://max.ru/… https://wa.me/79090243995 tel:+79090243995 mailto:hello@privatechouse.ru' || !/data-wa="Хочу обсудить проект\."/.test(alt))) bad.push(`${f}: строка «Или:» в контакте`);
@@ -1932,7 +1984,12 @@ console.log('\nясность, B7 / B9: цвет на «Что делаем», �
       const rgb = (hex) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(hex.slice(3, 5), 16)}, ${parseInt(hex.slice(5, 7), 16)})`;
       const c = (el) => getComputedStyle(el).getPropertyValue('--c').trim();
       // цена (.sv-pr, TASK-prices.md) — светлая, как в макете; цветом направления — остальные условия
-      const mods = [...document.querySelectorAll('.sv-mod')].filter((m) => getComputedStyle(m.querySelector('.sv-meta > div:not(.sv-pr) dd')).color !== rgb(c(m)) || getComputedStyle(m.querySelector('.sv-info a.sv-go')).color !== rgb(c(m))).map((m) => m.id);
+      const mods = [...document.querySelectorAll('.sv-mod')].filter((m) => {
+        const accent = rgb(c(m));
+        const terms = m.querySelectorAll('.sv-meta > div:not(.sv-pr) dd');
+        return [...terms].some((term) => getComputedStyle(term).color !== accent) ||
+          getComputedStyle(m.querySelector('.sv-info a.sv-go')).color !== accent;
+      }).map((m) => m.id);
       const lc = [...document.querySelectorAll('.sv-head .lead .lc')].map((b) => b.textContent + ':' + getComputedStyle(b).color);
       const pf = [...document.querySelectorAll('#after .sv-pf, #sub-how .sv-pf')].map((p) => getComputedStyle(p).color === rgb(c(p.closest('.sv-path'))) ? 1 : 0).join('');
       return { mods, lc, pf };
@@ -1944,6 +2001,7 @@ console.log('\nясность, B7 / B9: цвет на «Что делаем», �
     // снимки видимой области по прямоугольнику: locator.screenshot под SwiftShader не дожидается «стабильного» элемента, а
     // снимок всей длинной страницы с размытыми стёклами не укладывался в 30 с
     for (const [sel, name] of [['.sv-head', 'services-color-top-1440.png'], ['#sites', 'services-color-sites-1440.png']]) {
+      if (sel === '#sites') await page.click('[data-service-switch] [aria-controls="service-once"]');
       await page.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center', behavior: 'instant' }), sel);
       await page.waitForTimeout(300);
       const b = await page.evaluate((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { x: Math.max(0, r.left), y: Math.max(0, r.top), width: Math.min(r.width, innerWidth), height: Math.min(r.height, innerHeight - Math.max(0, r.top)) }; }, sel);
@@ -1987,27 +2045,35 @@ console.log('\nясность, B10 / B11: «Как работаем», кноп�
     await page.goto(BASE + 'process.html?intro=instant'); await page.waitForTimeout(200);
     const r = await page.evaluate(() => ({ secs: [...document.querySelectorAll('[data-sec^="p-"]')].map((s) => s.id + ':' + s.querySelectorAll('.sv-step').length).join(','),
       fmt: [...document.querySelectorAll('.sv-fl a')].map((a) => a.getAttribute('href')).join(','), apps: !!document.getElementById('apps'), ai: !!document.getElementById('ai') }));
-    if (r.secs !== 'sites:5,servers:5,care:5,automation:5' || r.fmt !== '#sites,#servers,#care,#automation' || !r.apps || !r.ai) bad.push(`process.html: ${JSON.stringify(r)}`);
+    if (r.secs !== 'sites:5,servers:5,care:5,automation:5' || r.fmt !== '#sites,#apps,#servers,#care,#automation' || !r.apps || !r.ai) bad.push(`process.html: ${JSON.stringify(r)}`);
     await page.close();
   }
   // «Что входит»: на телефоне две строки и «Ещё N», по нажатию — все; на десктопе всё видно, кнопки нет
   for (const w of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } });
     await page.goto(BASE + 'services.html?intro=instant'); await page.waitForTimeout(400);
-    const r = await page.evaluate(() => [...document.querySelectorAll('.sv-rows')].map((u) => {
+    const readRows = () => page.evaluate(() => [...document.querySelectorAll('.sv-rows')].filter(u => u.offsetHeight).map((u) => {
       const b = document.querySelector(`[aria-controls="${u.id}"]`), n = u.children.length;
       return { id: u.id, n, vis: [...u.children].filter((li) => li.offsetHeight).length, btn: b && b.offsetHeight ? [...b.querySelectorAll('span')].filter((x) => x.offsetWidth).map((x) => x.textContent).join('') + ' ' + b.querySelector('i').textContent : '' };
     }));
+    const r = await readRows();
+    const checkMore = async id => {
+      await page.click(`#${id} .sv-more`); await page.waitForTimeout(500);
+      const state = await page.evaluate(id => {
+        const btn = document.querySelector(`#${id} .sv-more`), rows = document.getElementById(btn.getAttribute('aria-controls'));
+        return { e: btn.getAttribute('aria-expanded'), n: rows.children.length, vis: [...rows.children].filter(li => li.offsetHeight).length, op: getComputedStyle(rows.querySelector('li:last-child .sv-rn')).opacity };
+      }, id);
+      if (state.e !== 'true' || state.vis !== state.n || state.op !== '1') bad.push(`услуги 390, ${id}: после «Ещё» ${JSON.stringify(state)}`);
+    };
+    if (w === 390) await checkMore('automation');
+    await page.click('[data-service-switch] [aria-controls="service-once"]');
+    r.push(...await readRows());
+    if (r.length !== 8 || new Set(r.map(x => x.id)).size !== 8 || r.some(x => !x.id)) bad.push('ожидалось восемь независимых списков услуг');
     r.forEach((x) => {
       if (w === 390 && (x.vis !== 2 || x.btn !== `Ещё ${x.n - 2} ↓`)) bad.push(`услуги 390, ${x.id}: видно ${x.vis} из ${x.n}, кнопка «${x.btn}»`);
       if (w === 1440 && (x.vis !== x.n || x.btn)) bad.push(`услуги 1440, ${x.id}: видно ${x.vis} из ${x.n}, кнопка «${x.btn}»`);
     });
-    if (w === 390) {
-      await page.click('#sites .sv-more'); await page.waitForTimeout(500);
-      const o = await page.evaluate(() => ({ e: document.querySelector('#sites .sv-more').getAttribute('aria-expanded'), n: document.querySelectorAll('#rows-sites li').length, vis: [...document.querySelectorAll('#rows-sites li')].filter((li) => li.offsetHeight).length, op: getComputedStyle(document.querySelector('#rows-sites li:last-child .sv-rn')).opacity }));
-      // после «Ещё» видны все строки (их число — из разметки: у «Сайтов» с TASK-redesign-prices.md четыре, было пять)
-      if (o.e !== 'true' || o.vis !== o.n || o.op !== '1') bad.push(`услуги 390: после «Ещё» ${JSON.stringify(o)}`);
-    }
+    if (w === 390) await checkMore('sites');
     await page.close();
   }
   // одни слова: «Готовые решения» над плашками в модулях услуг и H1 каталога
@@ -2017,11 +2083,11 @@ console.log('\nясность, B10 / B11: «Как работаем», кноп�
     const a = await page.evaluate(() => [...document.querySelectorAll('.sv-tpl > .mono')].map((m) => m.textContent.trim()).join(','));
     await page.goto(BASE + 'automations.html?intro=instant'); await page.waitForTimeout(200);
     const h = await page.evaluate(() => document.querySelector('h1').textContent.replace(/\s+/g, ' ').trim());
-    if (a !== 'Готовые решения,Готовые решения' || h !== 'Готовые решения.') bad.push(`названия: над плашками «${a}», H1 каталога «${h}»`);
+    if (a !== 'Готовые решения,Готовые решения,Готовые решения' || h !== 'Готовые решения.') bad.push(`названия: над плашками «${a}», H1 каталога «${h}»`);
     await page.close();
   }
   if (bad.length) fail('ясность B10 / B11: ' + bad.slice(0, 14).join('; ') + (bad.length > 14 ? ` …ещё ${bad.length - 14}` : ''));
-  else console.log('  ✓ «Как работаем» — четыре секции, #apps и #ai живы; кнопки действия — в Telegram с черновиком (RU / EN, и после смены языка); на телефоне «Что входит» — две строки и «Ещё N»; «Готовые решения» везде');
+  else console.log('  ✓ Четыре секции процесса и ссылки на них. Кнопки связи RU и EN. Проверены обе вкладки услуг, восемь списков и кнопки «Ещё N» на телефоне');
 }
 // Слабые телефоны (просьба владельца: «на дешёвых телефонах лагает самая первая анимация»): ранняя оценка на вступлении —
 // при CPU ×6 (эмуляция дешёвого телефона, 390×844, DPR 3) облегчение включается ещё до стадии рамок, пять прогонов из пяти;
@@ -2210,7 +2276,7 @@ console.log('\nанглийские страницы для поиска (TASK-s
     // ссылки: свои — на /en/…, на русскую — только переключатель, политика — /privacy, файлы — от корня
     for (const m of en.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>/g)) {
       const h = m[1];
-      if (/^(#|https?:|tel:|mailto:)/.test(h) || h.startsWith('/en/') || h === '/privacy') continue;
+      if (/^(#|https?:|tel:|mailto:)/.test(h) || h.startsWith('/en/') || ['/privacy', '/assets/founder.webp'].includes(h) || h === '/blog/' && blogInMenu) continue;
       if (/data-lang="ru"/.test(m[0]) && h === ruPath(n)) continue;
       bad.push(`en/${n}.html: ссылка ${h}`);
     }
@@ -2218,7 +2284,7 @@ console.log('\nанглийские страницы для поиска (TASK-s
     if (relf) bad.push(`en/${n}.html: путь не от корня ${relf[0]}`);
   }
   if (!(SITE + '/privacy' in smUrls) || Object.keys(smUrls[SITE + '/privacy']).length) bad.push('sitemap: политика');
-  if (Object.keys(smUrls).length !== PAGES.length * 2 + 1) bad.push('sitemap: адресов ' + Object.keys(smUrls).length);
+  if (Object.keys(smUrls).length !== registry.length || registry.some(r=>!(SITE+r.url in smUrls))) bad.push('sitemap: адресов ' + Object.keys(smUrls).length);
   // JSON-LD — на всех страницах разбирается, @context и @type на месте
   const lds = (f) => [...readFileSync(path.join(root, f), 'utf8').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   let nld = 0;
@@ -2250,7 +2316,7 @@ console.log('\nанглийские страницы для поиска (TASK-s
     await page.click('.hero-hdr [data-lang="en"]'); await page.waitForTimeout(3500);
     const r = await page.evaluate(() => ({ u: location.pathname, lang: document.documentElement.lang, m: [...document.querySelectorAll('.hero-hdr nav > a, .hero-hdr nav > .nav-sv > a')].map((a) => a.getAttribute('href')).join(' '),
       pv: [...document.querySelectorAll('footer a')].map((a) => a.getAttribute('href')).find((h) => /privacy$/.test(h)) }));
-    if (r.u !== '/en/services' || r.lang !== 'en' || r.m !== '/en/services /en/cases /en/automations /en/process' || r.pv !== '/privacy') bad.push('RU → EN на месте: ' + JSON.stringify(r));
+    if (r.u !== '/en/services' || r.lang !== 'en' || r.m !== ('/en/services /en/cases /en/automations /en/process'+(blogInMenu?' /blog/':'')) || r.pv !== '/privacy') bad.push('RU → EN на месте: ' + JSON.stringify(r));
     await page.goto(BASE + 'en/services?intro=instant'); await page.waitForTimeout(1000);
     await Promise.all([page.waitForNavigation({ timeout: 6000 }).catch(() => null), page.click('.hero-hdr [data-lang="ru"]')]);
     const r2 = await page.evaluate(() => ({ u: location.pathname, lang: document.documentElement.lang, p: window.PTI18N && window.PTI18N.page }));
@@ -2271,11 +2337,11 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
   const TD = {
     'index.html': ['Сайты-презентации, интеграции Битрикс24 и AI для бизнеса — Private Technology House', 'Студия полного цикла: сайты-презентации от 59 000 ₽'],
     'services.html': ['Услуги и цены: сайты, приложения, интеграции и AI-ассистенты — Private Technology House', 'Сайт-презентация от 59 000 ₽, редизайн от 85 000 ₽'],
-    'cases.html': ['Кейсы: AI-разбор звонков, интеграции Битрикс24 и сайты-презентации — Private Technology House', 'Что было, что сделали и как это устроено'],
+    'cases.html': ['Кейсы: AI-разбор звонков, интеграции Битрикс24 и сайты-презентации — Private Technology House', 'Кейсы Private Technology House: восстановление Android-'],
     'automations.html': ['Автоматизация бизнеса: готовые сценарии для Битрикс24, Telegram, Wildberries, Ozon и Авито', 'Заявки с сайта в Битрикс24, задачи голосом'],
     'process.html': ['Как мы работаем: этапы разработки сайта, приложения и автоматизации — Private Technology House', 'Созвон и смета, концепция, прототип'],
     'sites.html': ['Разработка сайтов для бизнеса от 59 000 ₽ | Private Technology House', 'Стандартный сайт от 59 000 ₽'],
-    'bitrix24.html': ['Интеграция с Битрикс24: заявки с сайта, Telegram, задачи и звонки | Private Technology House', 'Заявки с сайта и из Telegram — сразу в Битрикс24'],
+    'bitrix24.html': ['Интеграции CRM, сайта и сервисов по подписке | Private Technology House', 'Связываем CRM, сайт, Telegram и другие сервисы.'],
     'ai.html': ['Внедрение ИИ для бизнеса: помощники и разбор звонков | Private Technology House', 'AI-помощник для каждого отдела'],
     'apps.html': ['Разработка приложений для Android, iOS и Telegram Mini App — от 150 000 ₽ | Private Technology House', 'Мобильное приложение для Android и iOS'],
     'servers.html': ['Настройка серверов, установка n8n и LibreChat под ключ — от 5 000 ₽ | Private Technology House', 'Сервер под ключ: Docker'],
@@ -2285,7 +2351,7 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     const ot = one((h.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || ''), od = one((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
     if (tt !== t || !dd.startsWith(d) || ot !== tt || od !== dd) bad.push(`${f}: title / description`);
   }
-  const SV = { sites: ['Сайты-презентации', 59000, 6], bitrix24: ['Интеграции', 5000, 5], ai: ['AI-ассистенты', 5000, 5], apps: ['Приложения', 150000, 5], servers: ['Серверы', 5000, 5], care: ['Сопровождение сайта', 10000, 5] };
+  const SV = { sites: ['Сайты-презентации', 59000, 7], bitrix24: ['Интеграции', 5000, 6], ai: ['AI-ассистенты', 5000, 6], apps: ['Приложения', 150000, 6], servers: ['Серверы', 5000, 6], care: ['Сопровождение сайта', 10000, 6] };
   const panelQ = new Set([...src['services.html'].matchAll(/<summary>([\s\S]*?)<i/g)].map((m) => one(m[1]))), seen = new Set();
   for (const [n, [crumb, min, nq]] of Object.entries(SV)) {
     const h = src[n + '.html'], lds = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
@@ -2419,16 +2485,15 @@ console.log('\nстраница услуг без повторов');
     const page = await ctx.newPage();
     await page.goto('file://' + path.join(root, 'services.html')); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
     const r = await page.evaluate(() => {
-      const chips = ['sites', 'redesign', 'apps', 'servers', 'care', 'automation', 'ai'].map((id) => id + ':' + (document.querySelector(`#${id} .sv-chips`) ? 1 : 0)).join(' ');
+      const chips = ['sites', 'redesign', 'apps', 'servers', 'care', 'automation', 'integrations', 'ai'].map((id) => id + ':' + (document.querySelector(`#${id} .sv-chips`) ? 1 : 0)).join(' ');
       const links = [...document.querySelectorAll('.sv-fmt .sv-fl a')].map((a) => ({ h: a.getAttribute('href'), ok: !!document.getElementById(a.getAttribute('href').slice(1)), ht: Math.round(a.getBoundingClientRect().height) }));
       const vis = document.body.innerText;
       return { chips, jump: !!document.querySelector('.sv-jump'), links, fw: [...document.querySelectorAll('.sv-fmt a.sv-fw')].map((a) => a.getAttribute('href')).join(','),
         terms: /от 2 дней|от двух дней/.test(vis), code: (vis.match(/код и\s+доступ/gi) || []).length };
     });
-    // чипы: «Сайты», «Редизайн» (TASK-redesign-prices.md), «Автоматизация» и «AI» (с чем работают — владелец 2026-10-22)
-    if (r.chips !== 'sites:1 redesign:1 apps:0 servers:0 care:0 automation:1 ai:1') bad.push(`${w}: чипы ${r.chips}`);
+    if (r.chips !== 'sites:1 redesign:1 apps:0 servers:0 care:0 automation:1 integrations:1 ai:1') bad.push(`${w}: чипы ${r.chips}`);
     if (r.jump) bad.push(`${w}: ряд переходов .sv-jump на странице`);
-    if (r.links.map((l) => l.h).join(',') !== '#sites,#redesign,#apps,#servers,#care,#automation,#ai' || r.links.some((l) => !l.ok || l.ht < 40)) bad.push(`${w}: ссылки карточки форматов ${r.links.map((l) => `${l.h}${l.ok ? '' : '?'}:${l.ht}`).join(' ')}`);
+    if (r.links.map((l) => l.h).join(',') !== '#sites,#redesign,#apps,#servers,#automation,#integrations,#ai,#care' || r.links.some((l) => !l.ok || l.ht < 40)) bad.push(`${w}: ссылки карточки форматов ${r.links.map((l) => `${l.h}${l.ok ? '' : '?'}:${l.ht}`).join(' ')}`);
     if (r.fw !== '#projects,#subscription') bad.push(`${w}: слова форматов ведут на ${r.fw}`);
     if (r.terms) bad.push(`${w}: остались сроки автоматизации`);
     if (r.code > 3) bad.push(`${w}: «код и доступ» в тексте ${r.code} раз`);
@@ -2441,7 +2506,7 @@ console.log('\nстраница услуг без повторов');
     await ctx.close();
   }
   if (bad.length) fail('страница услуг без повторов: ' + bad.join('; '));
-  else console.log('  ✓ чипы только в «Сайтах» и «Автоматизации», ряда переходов нет, шесть направлений — ссылки карточки форматов (≥ 40 px, на существующие id), «Разово» / «Ежемесячно» → #projects / #subscription, сроков автоматизации нет, «код и доступ» ≤ 3 (1440 и 390)');
+  else console.log('  ✓ чипы в пяти модулях, ряда переходов нет, восемь направлений — ссылки карточки форматов (≥ 40 px, на существующие id), «Разово» / «Ежемесячно» → #projects / #subscription, сроков автоматизации нет, «код и доступ» ≤ 3 (1440 и 390)');
 }
 
 // Облегчённый режим: кадры ~150 мс (настоящий rAF вызывается из setTimeout 140 мс; часы — настоящие, без page.clock,
@@ -2483,6 +2548,12 @@ console.log('\nрисунки направлений');
   await run(4000);
   await page.evaluate(() => window.scrollTo({ top: document.querySelector('#directions').getBoundingClientRect().top + scrollY + 280, behavior: 'instant' }));
   await page.waitForTimeout(150); await run(3200); await page.waitForTimeout(3300);   // CSS-прорисовка идёт в реальном времени
+  // Два ряда подписок уже не помещаются в один экран. Невидимые рисунки стоят на паузе.
+  // Прокручиваем до последней карточки и проверяем все семь рисунков с тем же порогом.
+  await page.evaluate(() => [...document.querySelectorAll('#directions .glyph')].at(-1).scrollIntoView({block:'center',behavior:'instant'}));
+  await page.waitForTimeout(150); await run(3200); await page.waitForTimeout(3300);
+  await page.evaluate(() => window.scrollTo({top:document.querySelector('#directions').getBoundingClientRect().top + scrollY + 280,behavior:'instant'}));
+  await page.waitForTimeout(150); await run(200);
   const g = await page.evaluate(() => [...document.querySelectorAll('#directions .glyph')].map((el) => {
     const ds = [...el.querySelectorAll('.d')].filter((d) => !d.closest('.type') && d.getClientRects().length), undrawn = ds.filter((d) => parseFloat(getComputedStyle(d).strokeDashoffset) > 0.02).length, r = el.getBoundingClientRect();
     return { k: el.dataset.glyph, on: el.classList.contains('is-on'), vis: el.classList.contains('is-vis'), undrawn, n: ds.length, box: [r.left, r.top, r.width, r.height] };
@@ -2508,12 +2579,16 @@ console.log('\nрисунки направлений');
   if (!rp.off || rp.on !== 7) bad.push(`после ↻: гасли ${rp.off} раз, прорисованы ${rp.on} из 7`);
   errs.forEach((e) => bad.push(e));
   await page.close();
-  // страница услуг: семь мини-рисунков у подписей модулей (шесть направлений и «Редизайн сайта»)
+  // Страница услуг: по четыре мини-рисунка в каждом формате.
   {
     const pg = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await pg.goto('file://' + path.join(root, 'services.html') + '?intro=instant'); await pg.waitForTimeout(300);
     const m = await pg.evaluate(() => ({ n: document.querySelectorAll('.sv-lab .glyph-mini').length, on: document.querySelectorAll('.sv-lab .glyph-mini.is-on.is-now').length, icons: document.querySelectorAll('.svc-ic').length, dots: document.querySelectorAll('.sv-fmt .sv-fl .sv-dot').length }));
     if (m.n !== 8 || m.on !== 8 || m.icons || m.dots !== 8) bad.push(`страница услуг: мини ${m.n}, на месте ${m.on}, иконок ${m.icons}, точек в карточке форматов ${m.dots}`);
+    const visibleGlyphs = () => pg.locator('.sv-lab .glyph-mini:visible').evaluateAll(nodes => nodes.map(n => n.dataset.glyph).join(','));
+    if (await visibleGlyphs() !== 'invoice-flow,automation,ai,care') bad.push('неверные рисунки ежемесячных услуг');
+    await pg.click('[data-service-switch] [aria-controls="service-once"]');
+    if (await visibleGlyphs() !== 'sites,redesign,apps,servers') bad.push('неверные рисунки разовых услуг');
     await pg.evaluate(() => { const e = document.getElementById('sites'); window.scrollTo({ top: e.getBoundingClientRect().top + scrollY - 20, behavior: 'instant' }); }); await pg.waitForTimeout(300);
     await pg.screenshot({ path: path.join(shots, 's1440-sites.png') });
     await pg.close();
@@ -2528,7 +2603,7 @@ console.log('\nрисунки направлений');
     await ctx.close();
   }
   if (bad.length) fail('рисунки: ' + bad.join('; '));
-  else console.log('  ✓ шесть рисунков прорисовываются со сборкой секции и не пустые, вне экрана на паузе, после ↻ — заново; на странице услуг семь мини и точки в переходах; reduced motion — сразу, без импульсов');
+  else console.log('  ✓ семь рисунков прорисовываются со сборкой секции и не пустые, вне экрана на паузе, после ↻ — заново; на странице услуг восемь мини и точки в переходах; reduced motion — сразу, без импульсов');
 }
 
 // Режимы сборки: каждый сценарий — отдельный контекст браузера; хранилища задаются addInitScript. Время виртуальное
@@ -2661,10 +2736,16 @@ console.log('\nпервый экран: шапка, заголовок, пане
     const run = (ms) => page.clock.runFor(ms);
     const tag = `${w}×${h} ${lang}`;
     await run(300); await page.waitForTimeout(60);
-    // шапка собирается из частиц вместе с первым экраном: на 0.3 с её текст скрыт, после сборки — виден
-    const hd = () => page.evaluate(() => { const t = [...document.querySelectorAll('.hero-hdr .ptx')].filter((el) => el.offsetParent); return { n: t.length, shown: t.filter((el) => getComputedStyle(el).opacity === '1').length, fr: document.querySelectorAll('.hero-hdr .fr').length }; });
+    // Шапка остаётся целиком видимой при сборке, включая язык и обсуждение проекта на ПК.
+    const hd = () => page.evaluate(() => {
+      const header = document.querySelector('.hero-hdr');
+      const selectors = innerWidth >= 1200
+        ? ['.logo', '.nav', '.lang', '.cm-btn'] : ['.logo', '[data-menu-open]'];
+      const shown = selectors.filter(sel=>header.querySelector(sel)?.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}));
+      return {n: selectors.length, shown: shown.length, fr: header.querySelectorAll('.fr').length};
+    });
     const h0 = await hd();
-    if (!h0.n || h0.shown || !h0.fr) bad.push(`${tag}: шапка на 0.3 с не собирается — текстов ${h0.n}, из них видно ${h0.shown}, рамок ${h0.fr}`);
+    if (!h0.n || h0.shown !== h0.n || !h0.fr) bad.push(tag + ': шапка на 0.3 с ' + JSON.stringify(h0));
     if (w === 390) {
       // прокрутка сразу после сборки первого экрана: пульт сворачивается, хотя секции ещё собираются
       await run(2900); await page.evaluate(() => window.scrollTo({ top: 1100, behavior: 'instant' })); await page.waitForTimeout(100);
@@ -2740,7 +2821,7 @@ console.log('\nпервый экран: шапка, заголовок, пане
     await page.close();
   }
   if (bad.length) fail(bad.join(' | '));
-  else console.log('  ✓ вступление: две линии, старый сканер выключен; шапка собирается вместе с первым экраном; H1 — три строки, курсив целиком; панель в первом экране; плашка пульта не перекрывает контент; пульт свёрнут при прокрутке (RU и EN)');
+  else console.log('  ✓ вступление: две линии, старый сканер выключен; шапка видна с начала сборки; H1 — три строки, курсив целиком; панель в первом экране; плашка пульта не перекрывает контент; пульт свёрнут при прокрутке (RU и EN)');
 }
 // TASK-polish-2.md, 1: подпись окна схемы (.win-tag в левом верхнем углу) не задевает узлы — на главной, в работах и каталоге,
 // 320 / 390 / 1440. Узлы — прямоугольники из графа сцены (canvas.__ptBoxes, scenes.js)
@@ -2795,15 +2876,16 @@ console.log('\nпанель разбора работы');
   };
   const cst = (page) => page.evaluate(() => {
     const cp = document.querySelector('[data-cp]'), a = cp.querySelector('.cp-art:not([hidden])'), ae = document.activeElement;
-    return { open: cp.classList.contains('is-open'), art: a ? a.dataset.case : '', hash: location.hash, n: cp.querySelector('[data-cp-n]').textContent + '/' + cp.querySelector('[data-cp-total]').textContent,
+    return { open: cp.classList.contains('is-open'), art: a ? a.dataset.case : '', path: location.pathname, hash: location.hash, n: cp.querySelector('[data-cp-n]').textContent + '/' + cp.querySelector('[data-cp-total]').textContent,
       prev: cp.querySelector('[data-cp-prev]').disabled, next: cp.querySelector('[data-cp-next]').disabled, lock: document.documentElement.classList.contains('cp-lock'), y: Math.round(scrollY),
       focus: ae === cp.querySelector('.cp-sheet') ? 'sheet' : (ae.closest('[id^="case-"]') || {}).id || ae.tagName, title: document.title, label: cp.querySelector('.cp-sheet').getAttribute('aria-labelledby') };
   });
-  const IDS = ['case-resonara', 'case-antares', 'case-istok', 'case-call-audit', 'case-tg-crm', 'case-catalog', 'case-agents', 'case-seo-report', 'case-studio-os', 'case-tg-sales'];
+  const IDS = ['case-resonara', 'case-antares', 'case-istok', 'case-call-audit', 'case-tg-crm', 'case-catalog', 'case-agents', 'case-seo-report', 'case-studio-os', 'case-tg-sales', 'case-vps-recovery'];
   // 1440: открыть каждую, закрыть Esc
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
     await page.goto(BASE + 'cases.html?intro=instant'); await page.waitForTimeout(1500);
+    const catalogTitle = await page.title();
     const ids = await page.evaluate(() => [...document.querySelectorAll('.obj-grid > .obj [data-cp-open]')].map((a) => a.closest('.obj').id));
     if (ids.join(',') !== IDS.join(',')) bad.push('карточки с панелью: ' + ids.join(','));
     for (const [i, id] of IDS.entries()) {
@@ -2812,23 +2894,23 @@ console.log('\nпанель разбора работы');
       // открытие — в следующем кадре; под SwiftShader кадр с шестью схемами группы на экране бывает дольше 0.9 с — ждём сам класс
       await page.click(`#${id} [data-cp-open]`); await page.waitForFunction(() => document.querySelector('[data-cp]').classList.contains('is-open'), null, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(400);
       const s = await cst(page);
-      if (!s.open || s.art !== id || s.hash !== '#' + id || s.n !== `${String(i + 1).padStart(2, '0')}/10` || !s.lock || s.focus !== 'sheet' || s.y !== y0 || s.label !== 'cp-t-' + id.slice(5) || !/ — Работы \| Private Technology House$/.test(s.title)) bad.push(`${id}: открыта ${JSON.stringify(s)}`);
+      if (!s.open || s.art !== id || s.path !== '/work/' + id.slice(5) || s.hash || s.n !== `${String(i + 1).padStart(2, '0')}/${IDS.length}` || !s.lock || s.focus !== 'sheet' || s.y !== y0 || s.label !== 'cp-t-' + id.slice(5) || !/ — Работы \| Private Technology House$/.test(s.title)) bad.push(`${id}: открыта ${JSON.stringify(s)}`);
       if (id === 'case-call-audit' || id === 'case-resonara' || id === 'case-studio-os' || id === 'case-seo-report' || id === 'case-tg-sales') { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, `panel-1440-${id.slice(5)}.png`) }); }
       await page.keyboard.press('Escape'); await page.waitForTimeout(800);
       const c = await cst(page);
-      if (c.open || c.hash !== '' || c.lock || c.focus !== id || c.y !== y0 || !/^Кейсы: /.test(c.title) || !(await page.evaluate(() => document.querySelector('[data-cp]').hidden))) bad.push(`${id}: закрыта Esc ${JSON.stringify(c)}`);
+      if (c.open || c.path !== '/cases' || c.hash !== '' || c.lock || c.focus !== id || c.y !== y0 || c.title !== catalogTitle || !(await page.evaluate(() => document.querySelector('[data-cp]').hidden))) bad.push(`${id}: закрыта Esc ${JSON.stringify(c)}`);
     }
     // листание: края, клавиши, «Следующая работа», подвал последней — только призыв; Tab не уходит из панели
     await page.click('#case-resonara [data-cp-open]'); await page.waitForTimeout(700);
     let s = await cst(page); if (!s.prev || s.next) bad.push('первая: ← должна быть неактивна');
     await page.keyboard.press('ArrowRight'); await page.waitForTimeout(200); s = await cst(page);
-    if (s.art !== 'case-antares' || s.n !== '02/10' || s.hash !== '#case-antares') bad.push('→: ' + JSON.stringify(s));
+    if (s.art !== 'case-antares' || s.n !== '02/11' || s.path !== '/work/antares' || s.hash) bad.push('→: ' + JSON.stringify(s));
     await page.click('.cp-nx'); await page.waitForTimeout(200); s = await cst(page);
     if (s.art !== 'case-istok') bad.push('«Следующая работа»: ' + s.art);
-    for (let k = 0; k < 7; k++) await page.keyboard.press('ArrowRight');
+    for (let k = 3; k < IDS.length; k++) await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200); s = await cst(page);
     const foot = await page.evaluate(() => [...document.querySelectorAll('.cp-foot > *')].map((x) => x.className).join(','));
-    if (s.art !== 'case-tg-sales' || s.n !== '10/10' || !s.next || foot !== 'cp-cta') bad.push(`последняя: ${JSON.stringify(s)}, подвал ${foot}`);
+    if (s.art !== 'case-vps-recovery' || s.n !== '11/11' || !s.next || foot !== 'cp-cta') bad.push(`последняя: ${JSON.stringify(s)}, подвал ${foot}`);
     let out = 0;
     for (let k = 0; k < 14; k++) { await page.keyboard.press('Tab'); if (!(await page.evaluate(() => !!document.activeElement.closest('[data-cp]')))) out++; }
     if (out) bad.push(`Tab ушёл из панели ${out} раз`);
@@ -2848,32 +2930,38 @@ console.log('\nпанель разбора работы');
     if (g4 <= g3) bad.push('после закрытия схемы сетки не проснулись');
     // «Назад» браузера закрывает; клик по подложке закрывает
     await page.click('#case-catalog [data-cp-open]'); await page.waitForFunction(() => document.querySelector('[data-cp]').classList.contains('is-open'), null, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300); await page.goBack(); await page.waitForTimeout(700);
-    s = await cst(page); if (s.open || s.hash !== '') bad.push('«Назад»: ' + JSON.stringify(s));
+    s = await cst(page); if (s.open || s.path !== '/cases' || s.hash !== '') bad.push('«Назад»: ' + JSON.stringify(s));
     await page.click('#case-catalog [data-cp-open]'); await page.waitForFunction(() => document.querySelector('[data-cp]').classList.contains('is-open'), null, { timeout: 5000 }).catch(() => {}); await page.waitForTimeout(300); await page.mouse.click(200, 450); await page.waitForTimeout(700);
     if ((await cst(page)).open) bad.push('клик по подложке не закрыл');
     page.errs.forEach((e) => bad.push('1440: ' + e));
     await ctx.close();
   }
-  // группа по адресу (#automation): панель листает все десять, после закрытия хеш группы на месте (TASK-works)
+  // группа по адресу (#automation): панель листает все работы, после закрытия хеш группы на месте (TASK-works)
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
     await page.goto(BASE + 'cases.html?intro=instant#automation'); await page.waitForTimeout(1500);
     await page.click('#case-call-audit [data-cp-open]'); await page.waitForTimeout(700);
     let s = await cst(page); const n0 = s.n;
-    for (let k = 0; k < 6; k++) await page.keyboard.press('ArrowRight');
+    for (let k = 4; k < IDS.length; k++) await page.keyboard.press('ArrowRight');
     await page.waitForTimeout(200); s = await cst(page);
     const n1 = s.n, art = s.art, nx = s.next;
     await page.keyboard.press('Escape'); await page.waitForTimeout(700); s = await cst(page);
-    if (n0 !== '04/10' || n1 !== '10/10' || art !== 'case-tg-sales' || !nx || s.hash !== '#automation') bad.push(`#automation: ${n0} → ${n1} ${art}, закрыта: ${s.hash}`);
+    if (n0 !== '04/11' || n1 !== '11/11' || art !== 'case-vps-recovery' || !nx || s.path !== '/cases' || s.hash !== '#automation') bad.push(`#automation: ${n0} → ${n1} ${art}, закрыта: ${s.hash}`);
     await ctx.close();
   }
   // прямая ссылка: панель — после сборки секции cases
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
     await page.goto(BASE + 'cases.html#case-tg-sales'); await page.waitForTimeout(5500);
-    const ev = await page.evaluate(() => __ev.join(' → ')), s = await cst(page);
-    // панель — после сборки секции своей карточки (tg-sales — в группе «Автоматизация и AI»)
-    if (ev.indexOf('secdone:cases-auto') < 0 || !ev.endsWith('secdone:cases-auto → open:tg-sales') && !/secdone:cases-auto → (secdone:cases → )?open:tg-sales$/.test(ev) || !s.open) bad.push(`cases.html#case-tg-sales: ${ev}, ${JSON.stringify(s)}`);
+    const ev = await page.evaluate(() => window.__ev), s = await cst(page);
+    // Пока панель ждёт первого кадра, успевают собраться и соседние секции.
+    // Нужная группа должна быть готова до единственного события открытия.
+    const ready = ev.indexOf('secdone:cases-auto'), opened = ev.indexOf('open:tg-sales');
+    if (ready < 0 || opened <= ready || ev.filter(e => e.startsWith('open:')).length !== 1 ||
+        !s.open || s.art !== 'case-tg-sales' || s.path !== '/work/tg-sales' || s.hash || s.n !== '10/11' ||
+        !s.lock || s.focus !== 'sheet' || s.label !== 'cp-t-tg-sales') {
+      bad.push(`cases.html#case-tg-sales: ${ev.join(' → ')}, ${JSON.stringify(s)}`);
+    }
     page.errs.forEach((e) => bad.push('прямая ссылка: ' + e));
     await ctx.close();
   }
@@ -2929,7 +3017,7 @@ console.log('\nпанель разбора работы');
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
     const pg = await ctx.newPage(); await pg.goto(BASE + 'cases.html');
     const r = await pg.evaluate(() => ({ arts: [...document.querySelectorAll('.cp-art')].filter((a) => a.getBoundingClientRect().height > 100).length, bar: getComputedStyle(document.querySelector('.cp-bar')).display, scrim: getComputedStyle(document.querySelector('.cp-scrim')).display, pos: getComputedStyle(document.querySelector('.cp')).position }));
-    if (r.arts !== 9 || r.bar !== 'none' || r.scrim !== 'none' || r.pos !== 'static') bad.push('без JS: ' + JSON.stringify(r));
+    if (r.arts !== IDS.length || r.bar !== 'none' || r.scrim !== 'none' || r.pos !== 'static') bad.push('без JS: ' + JSON.stringify(r));
     await ctx.close();
   }
   // Метрика: case_open только после «Принять»
@@ -2938,16 +3026,16 @@ console.log('\nпанель разбора работы');
     await page.goto(BASE + 'cases.html?intro=instant'); await page.waitForTimeout(4500);
     await page.click('#case-studio-os [data-cp-open]'); await page.waitForTimeout(500);
     const goals = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'case_open').map((c) => JSON.stringify(c[3])));
-    if (consent === 'yes' ? goals.join() !== '{"case":"studio-os"}' : goals.length) bad.push(`Метрика (${consent}): case_open ${goals.join(' | ') || 'нет'}`);
+    if (consent === 'yes' ? goals.join() !== '{"case":"studio-os","context":{"page":"/cases","language":"ru"}}' : goals.length) bad.push(`Метрика (${consent}): case_open ${goals.join(' | ') || 'нет'}`);
     await ctx.close();
   }
   if (bad.length) fail('панель разбора работы: ' + bad.join('; '));
-  else console.log('  ✓ восемь карточек открывают свои статьи (адрес, счётчик, фокус, заголовок вкладки), ← → и клавиши листают видимые при фильтре, края и подвал последней; Esc, ×, подложка и «Назад» закрывают, фокус на карточке, хеш фильтра на месте; под панелью схемы сетки не рисуют, схема статьи рисует, колесо крутит тело; телефон — шторка и свайп; EN без кириллицы; прямая ссылка — после сборки секции; без JS — статьи под сеткой; case_open — только после «Принять»');
+  else console.log(`  ✓ Все ${IDS.length} карточек открывают свои статьи. Проверены адрес, счётчик, фокус, листание, клавиатура, шторка, прокрутка, схемы и история. Старая ссылка открывает панель один раз после сборки группы. EN без кириллицы. Без JS статьи доступны под сеткой. Цель case_open только после согласия`);
 }
 // TASK-faq-panel.md: «Вопросы» на услугах и в каталоге — плашка .faq-link, по клику — панель [data-faq] (как у кейсов, assets/faq.js).
 // Плашка услуг — панель с начала, каталога — на группе «Подписка и шаблоны»; «Вопросы» в подвале этих двух страниц открывает панель на
-// месте, с главной — services#faq и панель после сборки; закрывают ×, подложка, Esc, «Назад», свайп; фокус — на плашку; «9» в плашке
-// и счётчике = числу <details>; ответы закрыты, клик и Enter открывают, плюс становится минусом; колесо крутит тело, страница стоит;
+// месте, с главной — services#faq и панель после сборки; закрывают ×, подложка, Esc, «Назад», свайп; фокус — на плашку.
+// Счётчик = числу <details> (услуги 9, каталог 5). Клик и Enter открывают ответ, плюс становится минусом; колесо крутит тело, страница стоит;
 // EN без кириллицы; без JS — вопросы на месте плашки; Метрика faq_open { page } только после «Принять».
 console.log('\nпанель «Частые вопросы»');
 {
@@ -3030,6 +3118,13 @@ console.log('\nпанель «Частые вопросы»');
   {
     const { ctx, page } = await mkp({ width: 1440, height: 900 });
     await page.goto(BASE + 'automations.html?intro=instant#f-reports'); await page.waitForTimeout(1500);
+    const catalog = await page.evaluate(() => {
+      const f = document.querySelector('[data-faq]');
+      return { count: f.querySelector('.cp-count').textContent.replace(/\s+/g,' ').trim(),
+        all: f.querySelectorAll('details.fq').length, group: f.querySelectorAll('#faq-sub details.fq').length,
+        opened: f.querySelectorAll('details.fq[open]').length };
+    });
+    if (catalog.all !== 5 || catalog.group !== 5 || catalog.opened || catalog.count !== 'Частые вопросы · 5') bad.push('вопросы каталога: ' + JSON.stringify(catalog));
     await toFaq(page); await page.waitForTimeout(400);
     await page.click('.faq-link'); await page.waitForTimeout(900);
     let s = await fst(page);
@@ -3053,11 +3148,12 @@ console.log('\nпанель «Частые вопросы»');
     await page.click('.foot a[href$="#faq"]'); await page.waitForTimeout(6500);
     const s = await fst(page), goals = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'faq_open').map((c) => JSON.stringify(c[3])));
     if (!s.open || s.hash !== '#faq' || !/\/services(\.html)?#faq$/.test(page.url())) bad.push(`с главной (${consent}): ${JSON.stringify(s)} ${page.url()}`);
-    if (consent === 'yes' ? goals.join() !== '{"page":"index"}' : goals.length) bad.push(`Метрика (${consent}): faq_open ${goals.join(' | ') || 'нет'}`);
+    const faqGoal = page => JSON.stringify({ page, context: { page: '/services', language: 'ru' } });
+    if (consent === 'yes' ? goals.join() !== faqGoal('index') : goals.length) bad.push(`Метрика (${consent}): faq_open ${goals.join(' | ') || 'нет'}`);
     if (consent === 'yes') {
       await page.keyboard.press('Escape'); await page.waitForTimeout(700); await page.click('.faq-link'); await page.waitForTimeout(600);
       const g2 = await page.evaluate(() => (window.__ym || []).filter((c) => c[1] === 'reachGoal' && c[2] === 'faq_open').map((c) => JSON.stringify(c[3])).join());
-      if (g2 !== '{"page":"index"},{"page":"services"}') bad.push('Метрика, плашка услуг: ' + g2);
+      if (g2 !== [faqGoal('index'), faqGoal('services')].join()) bad.push('Метрика, плашка услуг: ' + g2);
     }
     page.errs.forEach((e) => bad.push(`с главной (${consent}): ` + e));
     await ctx.close();
@@ -3112,7 +3208,7 @@ console.log('\nпанель «Частые вопросы»');
     await ctx.close();
   }
   if (bad.length) fail('панель «Частые вопросы»: ' + bad.join('; '));
-  else console.log('  ✓ плашки на услугах и в каталоге (без числа; «9» в счётчике панели = числу вопросов), панель: адрес #faq, фокус, ответы клик / Enter, плюс → минус, колесо крутит тело, Tab внутри; закрывают Esc, ×, подложка, «Назад», свайп — фокус на плашку; каталог — на группе «Подписка и шаблоны», фильтр на месте; «Вопросы» в подвале — на месте, с главной — services#faq после сборки; Метрика faq_open { page } только после «Принять»; EN без кириллицы; без JS — вопросы на месте плашки');
+  else console.log('  ✓ В панели услуг 9 вопросов, в каталоге 5. Проверены фокус, клавиатура, прокрутка, свайп, закрытие, фильтр и переходы по #faq. Цель faq_open только после согласия. EN без кириллицы. Без JS вопросы доступны на странице');
 }
 // TASK-perf.md: панель замеров assets/perf-hud.js грузится только по ?hud (и держится до конца вкладки, ?hud=0 — выключить);
 // холст частиц — в документе (position: absolute внутри .pt, сдвиг translate3d), высота — окно и запас 15 % сверху и снизу;
@@ -3158,6 +3254,7 @@ console.log('\nperf: панель замеров, холст частиц, фл�
   await page.evaluate(() => document.documentElement.classList.add('cp-lock'));
   if ((await page.evaluate(() => getComputedStyle(document.querySelector('[data-sec="foot"]').firstElementChild).clipPath)) !== 'none') bad.push('pt-wait: при cp-lock подвал обрезан');
   await page.evaluate(() => document.documentElement.classList.remove('cp-lock'));
+  await page.click('[data-service-switch] [aria-controls="service-once"]');
   await page.evaluate(() => window.scrollTo({ top: document.querySelector('[data-sec="sites"]').getBoundingClientRect().top + scrollY - 200, behavior: 'instant' })); await page.waitForTimeout(3000);
   const w1 = (await wt()).find((s) => s.n === 'sites');
   if (!w1.d || w1.w || w1.c !== 'none') bad.push('pt-wait после сборки: ' + JSON.stringify(w1));
@@ -3260,6 +3357,8 @@ console.log('\nцены');
   const sv = await page.evaluate(() => [...document.querySelectorAll('article.sv-mod')].map((m) => { const f = m.querySelector('.sv-meta > div'); return { id: m.id, cls: f.className, dt: f.querySelector('dt').textContent, dd: f.querySelector('dd').firstChild.textContent, small: (f.querySelector('dd small') || {}).textContent || '' }; }));
   const smallW = { apps: 'вторая платформа +50 000 ₽, десктоп +100 000 ₽', servers: 'n8n или LibreChat под ключ — от 15 000 ₽' };
   if (sv.length !== 8 || sv.some((m) => m.cls !== 'sv-pr' || m.dt !== (m.id === 'sites' ? 'Стандартный сайт' : 'Цена') || nb(m.dd) !== W[m.id] || nb(m.small) !== (smallW[m.id] || ''))) bad.push('услуги, «Цена»: ' + JSON.stringify(sv));
+  const individual = await page.evaluate(() => [...document.querySelectorAll('#sites .sv-meta .sv-pr:nth-child(2) > *')].map(e => e.textContent.trim()).join(' '));
+  if (nb(individual) !== 'Индивидуальный сайт от 129 000 ₽') bad.push('услуги, второй вариант сайта: ' + individual);
   const pf = await page.evaluate(() => [...document.querySelectorAll('#after .sv-pf')].map((e) => (e.firstChild.textContent + ' / ' + e.querySelector('small').textContent).replace(/\s+/g, ' ').trim()).join(' | '));
   if (pf !== 'Без доплат / всё входит в цену сайта | +30 000 ₽ / разово, к цене сайта | от 10 000 ₽ / в месяц') bad.push('«Когда сайт готов»: ' + pf);
   for (const [f, q, want] of [['services.html', 'Сколько это стоит?', 'стандартный сайт — от 59 000 ₽, индивидуальный — от 129 000 ₽']]) {
@@ -3278,7 +3377,7 @@ console.log('\nцены');
   for (const w of [320, 390, 768, 1440]) for (const lang of ['', '&lang=en']) for (const f of ['index.html', 'services.html', 'automations.html']) {
     const pg = await browser.newPage({ viewport: { width: w, height: 900 } });
     await pg.goto(BASE + f + '?intro=instant' + lang); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(300);
-    const r = await pg.evaluate(() => {
+    const readPrices = () => pg.evaluate(() => {
       const out = [], ov = (a, c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 1 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 1;
       const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let t;
       while ((t = tw.nextNode())) {
@@ -3297,6 +3396,11 @@ console.log('\nцены');
       }
       return out;
     });
+    const r = await readPrices();
+    if (f === 'services.html') {
+      await pg.click('[data-service-switch] [aria-controls="service-once"]');
+      r.push(...await readPrices());
+    }
     r.forEach((x) => bad.push(`${f}${lang ? ' EN' : ''} ${w}: ${x}`));
     await pg.close();
   }
@@ -3313,14 +3417,17 @@ console.log('\n«Что делаем»: пояснения цен, чипы, ш�
   for (const lang of ['', '&lang=en']) for (const w of [390, 360, 320]) {
     const pg = await browser.newPage({ viewport: { width: w, height: 844 } });
     await pg.goto(BASE + 'services.html?intro=instant' + lang); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(300);
-    const r = await pg.evaluate(() => {
+    const readMeta = () => pg.evaluate(() => {
       const over = [...document.querySelectorAll('.sv-mod')].flatMap((m) => { const c = m.getBoundingClientRect(); return [...m.querySelectorAll('.sv-meta, .sv-meta *')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.right > c.right - 1 || e.scrollWidth > e.clientWidth + 1); }).map((e) => m.id + ' ' + e.tagName.toLowerCase()); });
       const rows = (id) => new Set([...document.querySelectorAll(`#${id} .sv-chips li`)].map((l) => Math.round(l.getBoundingClientRect().top))).size;
-      const etc = document.querySelector('#automation .sv-chips li:last-child'), cs = getComputedStyle(etc), prev = etc.previousElementSibling.getBoundingClientRect(), eb = etc.getBoundingClientRect();
-      return { over, auto: rows('automation'), ai: rows('ai'), dash: cs.borderTopStyle, h: Math.round(eb.height) === Math.round(prev.height), fs: getComputedStyle(etc).fontSize };
+      const etc = document.querySelector('#integrations .sv-chips li:last-child'), cs = getComputedStyle(etc), prev = etc.previousElementSibling.getBoundingClientRect(), eb = etc.getBoundingClientRect();
+      return { over, integrations: rows('integrations'), auto: rows('automation'), ai: rows('ai'), dash: cs.borderTopStyle, h: Math.round(eb.height) === Math.round(prev.height), fs: getComputedStyle(etc).fontSize };
     });
+    const r = await readMeta();
+    await pg.click('[data-service-switch] [aria-controls="service-once"]');
+    r.over.push(...(await readMeta()).over);
     if (r.over.length) bad.push(`${w}${lang ? ' EN' : ''}: условия за краем карточки — ${[...new Set(r.over)].join(', ')}`);
-    if (w === 390 && (r.auto > 3 || r.ai > 2)) bad.push(`390${lang ? ' EN' : ''}: рядов чипов — автоматизация ${r.auto}, AI ${r.ai}`);
+    if (w === 390 && (r.integrations > 3 || r.auto > 3 || r.ai > 2)) bad.push(`390${lang ? ' EN' : ''}: рядов чипов — интеграции ${r.integrations}, автоматизация ${r.auto}, AI ${r.ai}`);
     if (r.dash !== 'dashed' || !r.h || parseFloat(r.fs) < 11) bad.push(`${w}: чип «и любые сервисы с API» ${JSON.stringify(r)}`);
     await pg.close();
   }
@@ -3330,7 +3437,7 @@ console.log('\n«Что делаем»: пояснения цен, чипы, ш�
   if (/amoCRM|МойСклад|СДЭК|ЮKassa|YCLIENTS|Тильда|WordPress|Яндекс Маркет|Яндекс Диск|<li>MAX<\/li>|<li>Почта<\/li>/.test(sv)) bad.push('убранные сервисы остались в чипах');
   const I = readFileSync(path.join(root, 'assets', 'i18n.js'), 'utf8');
   for (const k of ['МойСклад', 'СДЭК', 'ЮKassa', 'Тильда', 'Яндекс Маркет', 'Яндекс Диск']) if (I.includes(`'${k}':`)) bad.push(`словарь: мёртвый ключ «${k}»`);
-  if (!sv.includes('<span>Все направления&nbsp;— в&nbsp;двух форматах. ') || /Шесть направлений/.test(sv)) bad.push('лид шапки');
+  if (!sv.includes('<span>Выберите формат работы по задаче. ') || /Шесть направлений/.test(sv)) bad.push('лид шапки');
   if (!/<a href="#sites"><i class="sv-dot"[^>]*><\/i>Сайты<\/a><a href="#redesign"><i class="sv-dot"[^>]*><\/i>Редизайн<\/a><a href="#apps">/.test(sv)) bad.push('«Редизайн» в сводке форматов');
   for (const f of ['services.html', 'automations.html']) {
     const h = readFileSync(path.join(root, f), 'utf8');
@@ -3345,7 +3452,7 @@ console.log('\n«Что делаем»: пояснения цен, чипы, ш�
     await pg.close();
   }
   if (bad.length) fail('«Что делаем» (TASK-polish-3): ' + bad.join('; '));
-  else console.log('  ✓ пояснения цен переносятся и не выходят за карточку на 390 / 360 / 320 (RU / EN), чипы на 390: автоматизация ≤ 3 ряда, AI ≤ 2, «и любые сервисы с API» пунктиром, убранных сервисов и их ключей нет; «Редизайн» в сводке, «Все направления — в двух форматах.»; плашка вопросов — кегль «Как устроена подписка», текст по центру, стрелка SVG');
+  else console.log('  ✓ Пояснения цен в двух вкладках на 390 / 360 / 320 px (RU / EN), чипы автоматизации, интеграций и AI, сводка форматов и плашка вопросов');
 }
 await browser.close();
 // сервер — до самого конца: им пользуются и последние блоки (режимы сборки, схемы, панель разбора работы)

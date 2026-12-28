@@ -17,6 +17,7 @@
 // - производительность главной (Chromium, первый заход, CPU ×1 и ×4): долгие задачи за вступление, когда читается H1,
 //   CLS, LCP, кадры при прокрутке (p50 / p95 / > 50 мс), работа главного потока на кадр в покое.
 // Итог — таблица в консоль и tools/ref/qa/summary.json; код выхода 1, если нарушен бюджет или есть ошибка.
+import {PAGES} from './routes.mjs';
 import { chromium, webkit } from 'playwright';
 import { spawn } from 'node:child_process';
 import fsMod, { mkdirSync, writeFileSync } from 'node:fs';
@@ -29,7 +30,7 @@ const OUT = path.join(root, 'tools', 'ref', 'qa');
 mkdirSync(OUT, { recursive: true });
 const PARTS = process.argv.slice(2).filter((a) => !a.startsWith('-'));
 const want = (p) => !PARTS.length || PARTS.includes(p);
-const ENGINE_PAGES = ['index.html', 'services.html', 'process.html', 'cases.html', 'automations.html', 'automation.html'];
+const ENGINE_PAGES = PAGES.map(p=>p+'.html');
 const ALL_PAGES = (process.env.QA_PAGES ? process.env.QA_PAGES.split(',') : [...ENGINE_PAGES, 'privacy.html', '404']);
 const BUDGET = {
   introLongTasksDesktop: 3, introLongTasksX4: 8, h1Desktop: 2500, h1X4: 3500, cls: 0.05,
@@ -43,7 +44,8 @@ const srv = spawn(process.execPath, [path.join(here, 'serve.mjs'), String(port)]
 await new Promise((r) => srv.stdout.once('data', r));
 const summary = { date: new Date().toISOString(), links: [], matrix: [], perf: [], fails: [], notes: [] };
 const fail = (where, what) => { summary.fails.push(`${where}: ${what}`); };
-const urlOf = (pg, lang) => BASE + (pg === '404' ? 'nope/a/b/c.html' : pg === 'index.html' ? '' : pg) + (lang === 'en' ? '?lang=en' : '');
+const urlOf = (pg, lang) => BASE + (pg === '404' ? 'nope/a/b/c.html' + (lang === 'en' ? '?lang=en' : '') :
+  (lang === 'en' ? 'en/' : '') + (pg === 'index.html' ? '' : pg.replace(/\.html$/, '')));
 
 // ---------------------------------------------------------------- ссылки
 async function links() {
@@ -119,7 +121,7 @@ function pageChecks(opts) {
   const skip = (el) => el.closest('template, .an, .wf, .site-view, [data-menu]:not(.on), [data-topbar]:not(.on), .cm-pop[hidden], [aria-hidden="true"] canvas');
   const label = (el) => (el.textContent.trim() || el.getAttribute('aria-label') || el.tagName).replace(/\s+/g, ' ').slice(0, 30);
   res.docOver = document.documentElement.scrollWidth - W;
-  document.querySelectorAll('[data-sec]').forEach((s) => { if (!s.classList.contains('s-done')) res.notDone.push(s.dataset.sec); });
+  document.querySelectorAll('[data-sec]').forEach((s) => { if (!s.closest('[hidden]') && !s.classList.contains('s-done')) res.notDone.push(s.dataset.sec); });
   // за краем окна: кнопки, ссылки, заголовки, абзацы, пункты (ленты с прокруткой вбок — свои)
   document.querySelectorAll('a, button, h1, h2, h3, h4, p, li, summary, .btn, .ck').forEach((el) => {
     if (skip(el) || !vis(el)) return;
@@ -165,8 +167,13 @@ function pageChecks(opts) {
     const fg = parse(cs.color), bold = parseInt(cs.fontWeight, 10) >= 700, large = fs >= 24 || (bold && fs >= 18.66);
     if (fg && fg[3] > 0 && !large && cs.webkitTextFillColor !== 'rgba(0, 0, 0, 0)' && !/text/.test(cs.backgroundClip + cs.webkitBackgroundClip)) {
       let o = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(getComputedStyle(e).opacity);
-      const bg = bgOf(el), a = fg[3] * o, mix = [0, 1, 2].map((k) => fg[k] * a + bg[k] * (1 - a));
-      const L1 = lum(mix), L2 = lum(bg), cr = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      // Test the full range of opaque gradient stops, not the transparent layer below a selected tab.
+      const stops = /^linear-gradient/.test(cs.backgroundImage) ? [...cs.backgroundImage.matchAll(/rgb\([^)]+\)/g)].map(m=>parse(m[0])).filter(Boolean) : [];
+      const backgrounds = stops.length>=2 ? stops.slice(1).flatMap((to,i)=>Array.from({length:51},(_,j)=>to.map((v,k)=>stops[i][k]+(v-stops[i][k])*j/50))) : [bgOf(el)];
+      const cr=Math.min(...backgrounds.map(bg=>{
+        const a=fg[3]*o, L1=lum([0,1,2].map(k=>fg[k]*a+bg[k]*(1-a))), L2=lum(bg);
+        return (Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+      }));
       if (cr < 4.5 && o > 0.5) res.contrast.push(`«${txt}» ${cr.toFixed(2)}:1 (${fs}px)`);
     }
   }
@@ -195,11 +202,23 @@ async function runOne(browserType, b, cfg) {
   await page.goto(urlOf(pg, lang), { waitUntil: 'load' });
   await page.waitForTimeout(mode === 'rm' ? 600 : 3600);
   // вниз до конца ступенями: секции собираются по прокрутке
+  const visit = async () => {
   const H = await page.evaluate(() => document.documentElement.scrollHeight);
   for (let y = 0; y < H; y += Math.round(h * 0.8)) { await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), y); await page.waitForTimeout(mode === 'rm' ? 80 : 900); }
   await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
   await page.waitForTimeout(mode === 'rm' ? 300 : 2000);
+  };
+  await visit();
+  // Both panels load on demand. Check each while it is actually open.
   const r = await page.evaluate(pageChecks, { mob, en: lang === 'en' });
+  if(pg==='services.html'){
+    const once=page.locator('[aria-controls="service-once"]');
+    await once.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));
+    await once.click();
+    await visit();
+    const other=await page.evaluate(pageChecks,{mob,en:lang==='en'});
+    for(const k of Object.keys(r)) r[k]=Array.isArray(r[k])?[...new Set([...r[k],...other[k]])]:Math.max(r[k],other[k]);
+  }
   await ctx.close();
   return { ...cfg, browser: browserType, cons, net, ...r };
 }
@@ -210,7 +229,7 @@ async function matrix() {
   // QA_MODES=rm — только reduced motion (быстро: раскладка та же), QA_BROWSERS=chromium — без WebKit
   const MODES = (process.env.QA_MODES || 'full,rm').split(','), BRS = (process.env.QA_BROWSERS || 'chromium,webkit').split(',');
   if (BRS.includes('chromium')) for (const pg of ALL_PAGES) for (const w of [1440, 390]) for (const lang of (pg === 'privacy.html' ? ['ru'] : ['ru', 'en'])) for (const mode of MODES) runs.push({ bt: 'chromium', pg, w, h: w < 760 ? 844 : 900, lang, mode });
-  if (BRS.includes('webkit')) for (const pg of ALL_PAGES) for (const w of [1440, 390]) for (const mode of MODES) runs.push({ bt: 'webkit', pg, w, h: w < 760 ? 844 : 900, lang: 'ru', mode });
+  if (BRS.includes('webkit')) for (const pg of ALL_PAGES) for (const w of [1440, 390]) for (const lang of (pg==='privacy.html'?['ru']:['ru','en'])) for (const mode of MODES) runs.push({ bt: 'webkit', pg, w, h: w < 760 ? 844 : 900, lang, mode });
   const B = { chromium: BRS.includes('chromium') ? await chromium.launch({ args: GPU }) : null, webkit: BRS.includes('webkit') ? await webkit.launch() : null };
   const res = [], CONC = +(process.env.QA_CONC || 3);
   let k = 0;
@@ -477,7 +496,7 @@ async function fonts() {
     const srcJs = fsMod.readFileSync(path.join(root, 'assets', 'scenes.js'), 'utf8');
     const lits = [...srcJs.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)].map((m) => m[1]).filter((s) => /[A-Za-zА-Яа-яЁё0-9]/.test(s) && s.length < 160);
     const ctx = await b.newContext(); const page = await ctx.newPage();
-    await page.goto(urlOf('index.html', 'en') + '&intro=instant'); await page.waitForTimeout(400);
+    await page.goto(urlOf('index.html', 'en') + '?intro=instant'); await page.waitForTimeout(400);
     const en = await page.evaluate((L) => L.map((s) => (window.PTI18N ? window.PTI18N.t(s) : s)), lits);
     await ctx.close();
     for (const s of new Set([...lits, ...en])) for (const [fam, st, w] of [['Manrope', 'normal', 300], ['Manrope', 'normal', 500], ['Manrope', 'normal', 600], ['JetBrains Mono', 'normal', 500]]) { add(fam, st, w, s, 'строка scenes.js'); add(fam, st, w, s.toUpperCase(), 'строка scenes.js'); }
@@ -517,30 +536,40 @@ async function open(b, url, o = {}) {
   return { ctx, page, errs };
 }
 const SCEN = {
-  // RU / EN на лету: тексты, подписи, черовики, плашка cookie; ?lang=en сохраняется при переходе
-  async lang(b) {
-    const bad = [], { ctx, page, errs } = await open(b, 'index.html', { consent: false });
+  // RU / EN на лету: тексты, подписи, черовики, плашка cookie; прежний ?lang=en и канонические пути /en/
+  async lang(b, width) {
+    const bad = [], { ctx, page, errs } = await open(b, 'index.html', { consent: false, w: width });
     await page.waitForTimeout(4800);
-    await page.click('[data-sec="hero"] [data-lang="en"]'); await page.waitForTimeout(4200);
+    if (width < 760) {
+      await page.click('[data-sec="hero"] [data-menu-open]');
+      await page.click('[data-menu] [data-lang="en"]');
+    } else await page.click('[data-sec="hero"] [data-lang="en"]');
+    await page.waitForTimeout(4200);
     const r = await page.evaluate(() => {
       const re = /[А-Яа-яЁё]/, out = [];
       const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let t; (t = tw.nextNode());) if (re.test(t.textContent) && !t.parentElement.closest('script, style, template, [lang="ru"]')) out.push(t.textContent.trim().slice(0, 30));
       document.querySelectorAll('[aria-label], [title], [alt]').forEach((e) => ['aria-label', 'title', 'alt'].forEach((a) => { const v = e.getAttribute(a); if (v && re.test(v) && !e.closest('[lang="ru"], template')) out.push(a + ': ' + v.slice(0, 30)); }));
       const drafts = [...document.querySelectorAll('a[href*="?text="]')].map((a) => decodeURIComponent(a.href.split('?text=')[1])).filter((t) => re.test(t));
-      const ck = document.querySelector('.ck'); return { lang: document.documentElement.lang, cyr: out, drafts, ck: ck && !ck.hidden ? re.test(ck.textContent) : null, url: location.search };
+      const ck = document.querySelector('.ck'); return { lang: document.documentElement.lang, cyr: out, drafts, ck: ck && !ck.hidden ? re.test(ck.textContent) : null, url: location.pathname + location.search };
     });
-    if (r.lang !== 'en' || r.url.indexOf('lang=en') < 0) bad.push(`язык ${r.lang}, адрес ${r.url}`);
+    if (r.lang !== 'en' || r.url !== '/en/') bad.push(`язык ${r.lang}, адрес ${r.url}`);
     if (r.cyr.length) bad.push('кириллица после переключения: ' + r.cyr.slice(0, 4).join(' | '));
     if (r.drafts.length) bad.push('черновики по-русски: ' + r.drafts.slice(0, 2).join(' | '));
     if (r.ck) bad.push('плашка cookie по-русски');
     // переход по пункту меню сохраняет язык
     const w = page.viewportSize().width;
-    if (w >= 1200) { await Promise.all([page.waitForNavigation(), page.click('[data-sec="hero"] .nav a[href="cases"]')]); }
-    else { await page.click('[data-sec="hero"] [data-menu-open]'); await page.waitForTimeout(400); await Promise.all([page.waitForNavigation(), page.click('[data-menu] .menu-nav a[href="cases"]')]); }
+    if (w >= 1200) { await Promise.all([page.waitForNavigation(), page.click('[data-sec="hero"] .nav a[href="/en/cases"]')]); }
+    else {
+      if (!await page.locator('[data-menu].on').count()) await page.click('[data-sec="hero"] [data-menu-open]');
+      await Promise.all([page.waitForNavigation(), page.click('[data-menu] .menu-nav a[href="/en/cases"]')]);
+    }
     await page.waitForTimeout(600);
     const u = page.url(), hl = await page.evaluate(() => document.documentElement.lang);
-    if (!/\/cases\?lang=en/.test(u) || hl !== 'en') bad.push(`переход из EN: ${u.replace(BASE, '/')}, lang=${hl}`);
+    if (u !== BASE + 'en/cases' || hl !== 'en') bad.push('переход из EN: ' + u + ' ' + hl);
+    await page.goto(BASE + 'services?lang=en&utm_source=qa#sites');
+    await page.waitForURL(BASE + 'en/services?utm_source=qa#sites');
+    if (await page.getAttribute('html','lang') !== 'en') bad.push('старый ?lang=en не открыл EN');
     bad.push(...errs); await ctx.close(); return bad;
   },
   // «Обсудить проект»: клавиатура, Esc и фокус, клик мимо, второй клик, aria-expanded; в липкой шапке — так же
@@ -602,20 +631,27 @@ const SCEN = {
   // якоря на странице: цель не под шапкой и вспыхивает; «Назад» возвращает; прямой заход по ссылке с хешем
   async anchors(b, w) {
     const bad = [];
-    for (const pg of ['services.html', 'process.html', 'index.html']) {
+    for (const pg of ['services', 'process', '']) {
       const { ctx, page, errs } = await open(b, pg, { w });
       await page.waitForTimeout(4200);
       await page.evaluate(() => { window.__fl = 0; new MutationObserver((ms) => ms.forEach((m) => { if (/pt-arrive/.test(m.target.className && m.target.className.baseVal === undefined ? m.target.className : '')) window.__fl++; })).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] }); });
-      const links = await page.evaluate(() => [...document.querySelectorAll('#pt-site .sec a[href^="#"]')].filter((a) => !/^#(main|top)$/.test(a.getAttribute('href')) && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden').map((a) => a.getAttribute('href')));
-      for (const href of [...new Set(links)].slice(0, 8)) {
+      const links = await page.evaluate(() => [...document.querySelectorAll('#pt-site .sec a[href^="#"]:not([data-faq-open])')].filter((a) => !/^#(main|top)$/.test(a.getAttribute('href')) && a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden').map((a) => a.getAttribute('href')));
+      if (!links.length) bad.push(`/${pg}: отсутствуют видимые якорные ссылки`);
+      for (const href of [...new Set(links)]) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(300);
         const before = await page.evaluate(() => window.__fl);
-        const el = page.locator(`#pt-site .sec a[href="${href}"]`).first();
+        const el = page.locator(`#pt-site .sec a[href="${href}"]:visible`).first();
         await el.scrollIntoViewIfNeeded(); const y0 = await page.evaluate(() => scrollY);
         await el.click(); await page.waitForTimeout(2600);
         // верх цели — её первый заголовок (у секции сверху свой отступ, он может уйти под шапку), пустая метка — её секция
         const r = await page.evaluate((h) => { const t = document.getElementById(h.slice(1)); const sec = t.closest('[data-sec]'), ar = (t.children.length || t.textContent.trim()) ? t : sec; const hd = ar.matches('h1, h2, h3, h4') ? ar : ar.querySelector('h1, h2, h3, h4, .gh-w, .sv-t') || ar; const rr = hd.getBoundingClientRect(), tb = document.querySelector('[data-topbar]'); const top = tb && tb.classList.contains('on') ? tb.getBoundingClientRect().bottom : 0; return { top: Math.round(rr.top), bar: Math.round(top), hash: location.hash, fl: window.__fl, vh: innerHeight }; }, href);
         if (r.top < r.bar - 2 || r.top > r.vh * 0.6) bad.push(`${pg} ${href}: цель на ${r.top} (шапка ${r.bar})`);
+        if (pg === 'services') {
+          const panel = await page.locator(href).evaluate((t) => t.closest('#service-monthly, #service-once')?.id);
+          if (panel && (!await page.locator('#' + panel).isVisible() ||
+              !await page.locator(`[data-service-switch] [aria-controls="${panel}"][aria-pressed="true"]`).isVisible()))
+            bad.push(`${pg} ${href}: не выбран раздел ${panel}`);
+        }
         if (r.fl === before) bad.push(`${pg} ${href}: цель не вспыхнула`);
         if (r.hash !== href) bad.push(`${pg} ${href}: в адресе ${r.hash}`);
         await page.goBack(); await page.waitForTimeout(1200);
@@ -625,35 +661,45 @@ const SCEN = {
       bad.push(...errs.map((e) => pg + ': ' + e)); await ctx.close();
     }
     // прямой заход по ссылке с хешем: модуль собран и не под шапкой
-    const { ctx, page, errs } = await open(b, 'services.html#automation', { w });
+    const { ctx, page, errs } = await open(b, 'services#automation', { w });
     await page.waitForTimeout(3800);
     const r = await page.evaluate(() => { const t = document.getElementById('automation'); return { top: Math.round(t.getBoundingClientRect().top), done: t.closest('[data-sec]').classList.contains('s-done') }; });
-    if (!r.done || r.top < 40 || r.top > 300) bad.push(`прямой заход services.html#automation: ${JSON.stringify(r)}`);
+    if (!r.done || r.top < 40 || r.top > 300) bad.push(`прямой заход services#automation: ${JSON.stringify(r)}`);
     bad.push(...errs); await ctx.close();
     return bad;
   },
   // фильтр каталога: хеш, прямой заход, быстрые клики подряд — карточки не налезают (на работах фильтра нет, TASK-works)
   async filters(b, w) {
     const bad = [];
-    for (const [pg, direct, want] of [['automations.html', '#f-reports', 'reports']]) {
-      const { ctx, page, errs } = await open(b, pg + direct + (direct ? '' : ''), { w });
+    for (const [pg, direct, want] of [['automations', '#f-reports', 'reports']]) {
+      const { ctx, page, errs } = await open(b, pg + direct, { w });
       await page.waitForTimeout(4500);
       let pressed = await page.evaluate(() => (document.querySelector('.fl-b[aria-pressed="true"]') || {}).dataset?.filter);
       if (pressed !== want) bad.push(`${pg}${direct}: нажата «${pressed}»`);
+      const checkCards = async (filter, ids) => {
+        const shown = await page.locator('.obj-grid .obj[data-cat]:visible').evaluateAll((els) => els.map((el) => el.id).sort());
+        const hash = new URL(page.url()).hash;
+        if (hash !== (filter ? '#f-' + filter : '') || !await page.locator(`.fl-b[data-filter="${filter}"][aria-pressed="true"]`).isVisible() ||
+            JSON.stringify(shown) !== JSON.stringify(ids.sort()))
+          bad.push(`${pg} ${filter || 'Все'}: хеш «${hash}», видны ${shown.join(', ')}`);
+      };
+      await checkCards('reports', ['b24-report', 'seo-report', 'price-monitor']);
       const btns = page.locator('.fl-b:visible'), n = await btns.count();
+      if (n !== 6) bad.push(`${pg}: кнопок фильтра ${n} вместо 6`);
       for (let k = 0; k < n * 2; k++) await btns.nth(k % n).click({ delay: 0 });
       await page.waitForTimeout(1300);
       const r = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('.obj-grid .obj')].filter((c) => !c.hidden && c.getClientRects().length).map((c) => c.getBoundingClientRect());
         let over = 0; for (let i = 0; i < cards.length; i++) for (let j = i + 1; j < cards.length; j++) { const a = cards[i], c = cards[j]; if (a.left < c.right - 2 && c.left < a.right - 2 && a.top < c.bottom - 2 && c.top < a.bottom - 2) over++; }
         const grid = document.querySelector('.obj-grid').getBoundingClientRect(), low = Math.max(...cards.map((c) => c.bottom));
-        // ряда из одной карточки нет: число видимых чётное, или демо на всю ширину (B3, filter.js), или сетка в одну колонку
-        const demo = document.getElementById('case-demo'), wide = !!demo && demo.classList.contains('is-wide') && demo.getBoundingClientRect().width > grid.width * 0.9, cols = new Set(cards.map((c) => Math.round(c.left))).size;
-        return { n: cards.length, over, hash: location.hash, cut: low > grid.bottom + 2, wide, cols, pressed: (document.querySelector('.fl-b[aria-pressed="true"]') || {}).dataset?.filter };
+        return { over, hash: location.hash, cut: low > grid.bottom + 2, pressed: (document.querySelector('.fl-b[aria-pressed="true"]') || {}).dataset?.filter };
       });
       if (r.over) bad.push(`${pg}: после быстрых кликов карточки налезают (${r.over})`);
       if (r.cut) bad.push(`${pg}: сетка ниже карточек обрезана`);
-      if (pg === 'cases.html' && r.n % 2 && !r.wide && r.cols > 1) bad.push(`${pg}: видно ${r.n} — нечётно, демо не на всю ширину`);
+      await checkCards('ai', ['voice-task', 'reviews', 'seo-report', 'catalog', 'avito-bot']);
+      await page.locator('.fl-b[data-filter=""]').click();
+      await page.waitForTimeout(1300);
+      await checkCards('', ['site-leads', 'voice-task', 'reviews', 'b24-report', 'seo-report', 'catalog', 'avito-bot', 'price-monitor']);
       if ((r.pressed || '') !== (r.hash.replace(/^#(f-)?/, '') || '')) bad.push(`${pg}: нажата «${r.pressed}», хеш «${r.hash}»`);
       bad.push(...errs.map((e) => pg + ': ' + e)); await ctx.close();
     }
@@ -661,20 +707,35 @@ const SCEN = {
   },
   // «Ещё N» на телефоне: раскрывает, фокус остаётся на кнопке, «Свернуть» возвращает
   async more(b) {
-    const bad = [], { ctx, page, errs } = await open(b, 'services.html?intro=instant', { w: 390 });
+    const bad = [], { ctx, page, errs } = await open(b, 'services?intro=instant', { w: 390 });
     await page.waitForTimeout(700);
-    const btn = page.locator('.sv-more').first();
-    await btn.scrollIntoViewIfNeeded(); await btn.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-    let r = await page.evaluate(() => { const b = document.querySelector('.sv-more'), id = b.getAttribute('aria-controls'), rows = [...document.getElementById(id).children].filter((li) => li.getClientRects().length && getComputedStyle(li).visibility !== 'hidden'); return { exp: b.getAttribute('aria-expanded'), focus: document.activeElement === b, rows: rows.length, all: document.getElementById(id).children.length }; });
-    if (r.exp !== 'true' || !r.focus || r.rows !== r.all) bad.push(`«Ещё»: ${JSON.stringify(r)}`);
-    await page.keyboard.press('Enter'); await page.waitForTimeout(500);
-    r = await page.evaluate(() => { const b = document.querySelector('.sv-more'); return { exp: b.getAttribute('aria-expanded'), focus: document.activeElement === b }; });
-    if (r.exp !== 'false' || !r.focus) bad.push(`«Свернуть»: ${JSON.stringify(r)}`);
+    for (const panel of ['service-monthly', 'service-once']) {
+      const toggle = page.locator(`[data-service-switch] [aria-controls="${panel}"]`);
+      if (panel === 'service-once') { await toggle.click(); await page.waitForTimeout(700); }
+      const buttons = page.locator(`#${panel} .sv-more:visible`);
+      const n = await buttons.count();
+      if (await toggle.getAttribute('aria-pressed') !== 'true' || n !== 4 || await page.locator('.sv-more:visible').count() !== n)
+        bad.push(`${panel}: ожидалось 4 активных списка, видно ${n}`);
+      for (let i = 0; i < n; i++) {
+        const btn = buttons.nth(i);
+        await btn.scrollIntoViewIfNeeded(); await btn.focus();
+        for (const expanded of [true, false]) {
+          await page.keyboard.press('Enter'); await page.waitForTimeout(500);
+          const r = await btn.evaluate((b) => {
+            const id = b.getAttribute('aria-controls'), list = document.getElementById(id);
+            const rows = [...list.children].filter((li) => li.getClientRects().length && getComputedStyle(li).visibility !== 'hidden');
+            return { id, exp: b.getAttribute('aria-expanded'), focus: document.activeElement === b, rows: rows.length, all: list.children.length };
+          });
+          if (r.exp !== String(expanded) || !r.focus || r.all <= 2 || r.rows !== (expanded ? r.all : 2))
+            bad.push(`${panel} ${expanded ? '«Ещё»' : '«Свернуть»'}: ${JSON.stringify(r)}`);
+        }
+      }
+    }
     bad.push(...errs); await ctx.close(); return bad;
   },
   // клавиатура и свой скроллбар
   async scroll(b) {
-    const bad = [], { ctx, page, errs } = await open(b, 'services.html?intro=instant');
+    const bad = [], { ctx, page, errs } = await open(b, 'services?intro=instant');
     await page.waitForTimeout(700); await page.mouse.click(5, 450);
     const y = () => page.evaluate(() => Math.round(scrollY));
     const H = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
@@ -698,7 +759,7 @@ const SCEN = {
   // темпе (~0.78 с): если на экране сразу две несобранные (контакт и подвал), вторая готова к ~1.5 с. Ускорять очередь
   // владелец отказался («соседние блоки собирались вразнобой») — порог на две сборки; ≤ 1 с — на решение владельца
   async fast(b) {
-    const bad = [], { ctx, page, errs } = await open(b, 'index.html');
+    const bad = [], { ctx, page, errs } = await open(b, '');
     await page.waitForTimeout(4200);
     for (const to of ['bottom', 'mid', 'top']) {
       await page.evaluate((to) => window.scrollTo({ top: to === 'bottom' ? document.documentElement.scrollHeight : to === 'mid' ? document.documentElement.scrollHeight * 0.45 : 0, behavior: 'instant' }), to);
@@ -712,10 +773,10 @@ const SCEN = {
   async life(b) {
     const bad = [];
     { // скрытая вкладка — кадры не идут
-      const { ctx, page, errs } = await open(b, 'index.html?intro=instant');
+      const { ctx, page, errs } = await open(b, '?intro=instant');
       await page.waitForTimeout(800);
       await page.evaluate(() => { window.__raf = 0; const f = () => { window.__raf++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
-      const other = await ctx.newPage(); await other.goto(BASE + 'privacy.html'); await other.bringToFront(); await page.waitForTimeout(300);
+      const other = await ctx.newPage(); await other.goto(BASE + 'privacy'); await other.bringToFront(); await page.waitForTimeout(300);
       const vis = await page.evaluate(() => document.visibilityState);
       const a = await page.evaluate(() => window.__raf); await page.waitForTimeout(1000); const c = await page.evaluate(() => window.__raf);
       if (vis === 'hidden' && c - a > 3) bad.push(`скрытая вкладка: ${c - a} кадров за 1 с`);
@@ -724,25 +785,26 @@ const SCEN = {
       bad.push(...errs); await ctx.close();
     }
     { // «назад» из кэша: страница оживает
-      const { ctx, page, errs } = await open(b, 'index.html?intro=instant');
+      const { ctx, page, errs } = await open(b, '?intro=instant');
       await page.waitForTimeout(1200);
       await page.evaluate(() => { window.__bf = 'x'; addEventListener('pageshow', (e) => { window.__ps = e.persisted; }); });
-      await Promise.all([page.waitForNavigation(), page.evaluate(() => { location.href = 'privacy.html'; })]); await page.waitForTimeout(600);
+      await Promise.all([page.waitForNavigation(), page.evaluate(() => { location.href = 'privacy'; })]); await page.waitForTimeout(600);
       await page.goBack(); await page.waitForTimeout(1200);
       const r = await page.evaluate(() => new Promise((ok) => { const c0 = document.querySelector('[data-pt-canvas]'); let n = 0; const f = () => { if (++n < 20) requestAnimationFrame(f); else ok({ bf: window.__bf, ps: window.__ps, alive: !!c0 }); }; requestAnimationFrame(f); }));
       // Playwright запускает Chromium с --disable-back-forward-cache, и даже без него управляемый браузер bfcache не
       // даёт (BackForwardCacheDisabledForDelegate) — только сведения; блокеров (unload / beforeunload) проверяет check.mjs
+      if (!r.alive || (r.bf === 'x' && r.ps !== true)) bad.push(`«Назад»: ${JSON.stringify(r)}`);
       if (r.bf !== 'x') summary.notes.push('«назад» из кэша (bfcache): в управляемом браузере недоступен — проверить в Chrome вручную (DevTools → Application → Back/forward cache)');
       bad.push(...errs); await ctx.close();
     }
     { // обновление и переход посреди сборки, ресайз посреди сборки
-      const { ctx, page, errs } = await open(b, 'index.html');
+      const { ctx, page, errs } = await open(b, '');
       await page.waitForTimeout(1000); await page.reload(); await page.waitForTimeout(1200);
       await page.setViewportSize({ width: 1024, height: 768 }); await page.waitForTimeout(4000);
       const r = await page.evaluate(() => ({ hero: document.querySelector('[data-sec="hero"]').classList.contains('s-done'), over: document.documentElement.scrollWidth - innerWidth }));
       if (!r.hero || r.over > 1) bad.push(`обновление и ресайз посреди сборки: ${JSON.stringify(r)}`);
       await page.waitForTimeout(200); await page.reload(); await page.waitForTimeout(900);
-      await Promise.all([page.waitForNavigation(), page.evaluate(() => { location.href = 'services.html'; })]); await page.waitForTimeout(4200);
+      await Promise.all([page.waitForNavigation(), page.evaluate(() => { location.href = 'services'; })]); await page.waitForTimeout(4200);
       const s = await page.evaluate(() => document.querySelector('[data-sec="hero"]').classList.contains('s-done'));
       if (!s) bad.push('переход посреди сборки: услуги не собрались');
       bad.push(...errs); await ctx.close();
@@ -752,7 +814,7 @@ const SCEN = {
 };
 async function interact() {
   console.log('\nсценарии (инвентарь)');
-  const plan = [['lang', [1440]], ['channels', [1440, 390, 320]], ['focus', [390]], ['anchors', [1440, 390]], ['filters', [1440, 390]], ['more', [390]], ['scroll', [1440]], ['fast', [1440]], ['life', [1440]]];
+  const plan = [['lang', [1440,390]], ['channels', [1440, 390, 320]], ['focus', [390]], ['anchors', [1440, 390]], ['filters', [1440, 390]], ['more', [390]], ['scroll', [1440]], ['fast', [1440]], ['life', [1440]]];
   const only = process.env.QA_SCEN ? process.env.QA_SCEN.split(',') : null;
   summary.inventory = [];
   for (const [bn, bt] of [['chromium', chromium], ['webkit', webkit]]) {
