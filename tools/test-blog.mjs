@@ -92,6 +92,22 @@ try {
                 excess: over.slice(0, 6).map(el => el.tagName + '.' + el.className) };
             });
             assert(layout.width <= layout.viewport, name + ' overflow ' + JSON.stringify(layout));
+            if (name !== 'list') {
+              const geometry = await page.evaluate(() => {
+                const rect = selector => document.querySelector(selector)?.getBoundingClientRect();
+                const header = rect('.hero-hdr'), article = rect('main article'), title = rect('main h1');
+                const toc = rect('.blog-toc'), prose = rect('.blog-prose');
+                const aligned = (a, b) => Math.abs(a.left - b.left) <= 1 && Math.abs(a.right - b.right) <= 1;
+                const wide = innerWidth >= 1040;
+                return {
+                  full: !wide || (aligned(article, header) && aligned(title, header)),
+                  columns: (!wide ? aligned(prose, article) : true) && (!toc || (toc.width > 0 && toc.height > 0 &&
+                    (wide ? toc.left >= prose.right && toc.top < prose.bottom && toc.bottom > prose.top
+                      : aligned(toc, prose) && toc.bottom <= prose.top))),
+                };
+              });
+              assert.deepEqual(geometry, { full: true, columns: true }, name + ' article layout at ' + width);
+            }
             if (engine === chromium && motion === 'reduce') {
               await page.screenshot({ path: path.join(screenshots, label + '-' + name + '.png'), animations: 'disabled' });
             }
@@ -141,6 +157,7 @@ try {
           await page.locator('.blog-card a').click();
           await shot('published');
           assert(await page.locator('.blog-table').evaluate(el => el.scrollWidth >= el.clientWidth && getComputedStyle(el).overflowX === 'auto'));
+          assert(await page.locator('.blog-table :is(th,td)').evaluateAll(cells => cells.every(cell => getComputedStyle(cell).overflowWrap === 'normal')));
           await page.locator('.hero-hdr [data-lang=en]').click();
           await page.waitForURL('**/en/blog/browser/');
           assert.equal(await page.locator('h1').textContent(), alternate.title);
