@@ -5,18 +5,27 @@ import { chromium, webkit } from 'playwright';
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8080').origin;
 assert(['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname));
 
+const badgeURL = lang => 'https://yandex.ru/cycounter?https://privatechouse.ru&theme=light&lang=' + lang;
+const mockBadge = route => route.fulfill({ contentType:'image/svg+xml',
+  body:'<svg xmlns="http://www.w3.org/2000/svg" width="88" height="31"/>' });
+
 async function run(browser, lang) {
   const local = lang === 'ru' ? '/' : '/en/';
   const start = origin + local;
   const tag = 'https://mc.yandex.ru/metrika/tag.js';
   const ctx = await browser.newContext({ reducedMotion:'reduce', viewport:{width:1440,height:960}, serviceWorkers:'block' });
   let tags = 0;
+  let badges = 0;
   const errors = [];
   await ctx.route('**/*', async route => {
     const url = route.request().url();
     // Ускоренное открытие панели не должно терять событие, даже если последний скрипт опаздывает.
     if (new URL(url).pathname === '/assets/consent.js') await new Promise(resolve => setTimeout(resolve,300));
     if (new URL(url).origin === origin) return route.continue();
+    if ([badgeURL('ru'), badgeURL('en')].includes(url)) {
+      badges++;
+      return mockBadge(route);
+    }
     if (url === tag) {
       tags++;
       return route.fulfill({ contentType:'application/javascript', body:'/* test only */' });
@@ -74,6 +83,8 @@ async function run(browser, lang) {
     await page.waitForURL(start + 'cases');
     assert.equal(tags,0);
     assert.equal(await page.evaluate(()=>localStorage.getItem('pt-consent')),'no');
+    assert.equal(badges, 0);
+    assert.equal(await page.locator('.foot-req img[src*="cycounter"]').count(), 0);
     assert.deepEqual(await goals(), []);
     await page.goto(origin + '/privacy');
     await page.locator('[data-ck-open]').first().evaluate(b=>b.click());
@@ -85,6 +96,9 @@ async function run(browser, lang) {
       await page.goto(start + path);
       await idleStart();
       await page.waitForFunction(event => window.calls.some(c=>c[1]==='reachGoal' && c[2]===event),event);
+      const badge = page.locator('.foot-req img[src*="cycounter"]');
+      assert.equal(await badge.count(), 1);
+      assert.equal(await badge.getAttribute('src'), badgeURL(lang));
       assert.deepEqual((await goals()).map(([k])=>k), [event]);
     }
     await page.goto(start + 'cases?utm_source=PRIVATE_TEST');
@@ -172,6 +186,7 @@ async function journey(browser, lang, width, reducedMotion) {
     const url = route.request().url();
     if (new URL(url).origin === origin) return route.continue();
     if (url === 'https://mc.yandex.ru/metrika/tag.js') return route.fulfill({ contentType:'application/javascript', body:'/* test only */' });
+    if (url === badgeURL(lang)) return mockBadge(route);
     errors.push('Unexpected request outside the test origin');
     return route.abort();
   });
