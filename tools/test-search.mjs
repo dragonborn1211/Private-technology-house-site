@@ -105,7 +105,9 @@ try{
   raw.querySelectorAll('[src],[data-src],link[rel=stylesheet],link[rel=preload],link[rel=icon],link[rel=apple-touch-icon]').forEach(e=>ref(e.getAttribute('src')||e.getAttribute('data-src')||e.getAttribute('href')));
   raw.querySelectorAll('[srcset]').forEach(e=>e.getAttribute('srcset').split(',').forEach(s=>ref(s.trim().split(/\s+/)[0])));
   pages.set(url,new Set(all('[id]').map(e=>e.id)));graph.set(url,outgoing);
-  const jsOff=await page.goto(base+url,{waitUntil:'domcontentloaded'});
+  // With scripts disabled DOMContentLoaded can precede both site and detail stylesheets.
+  const jsOff=await page.goto(base+url,{waitUntil:'load'});
+  await page.evaluate(()=>document.fonts.ready);
   c(jsOff.status()===200&&await page.locator('h1').first().isVisible(),'no JS main');
   const visible=await page.locator('body').innerText();
   c(!/\[цена\]|about:blank#contact/.test(visible),'no JS placeholder');

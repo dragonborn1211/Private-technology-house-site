@@ -89,6 +89,8 @@ async function journey(browser, lang, width, reducedMotion) {
     assert(await page.evaluate(() => document.documentElement.classList.contains('cp-lock') && document.querySelector('.obj-grid').closest('[inert]') !== null));
     const overflow = await sheet.locator('.cp-body').evaluate(b => b.scrollWidth - b.clientWidth);
     assert(overflow <= 1, name + ' overflow ' + slug + ' ' + overflow);
+    const footerOverflow = await sheet.locator('.cp-foot').evaluate(el => el.scrollWidth - el.clientWidth);
+    assert(footerOverflow <= 1, name + ' footer overflow ' + slug + ' ' + footerOverflow);
   };
   const checkClosed = async (slug, anchor) => {
     await page.waitForURL(origin + base + 'cases' + anchor);
@@ -138,6 +140,11 @@ async function journey(browser, lang, width, reducedMotion) {
         await link.evaluate(a => a.scrollIntoView({block:'center', behavior:'instant'}));
         if (width === 390) await link.tap(); else await link.click();
         await checkOpen(slug);
+        if (width === 390 && slug === 'istok') {
+          await page.setViewportSize({width:320,height:844});
+          await checkOpen(slug);
+          await page.setViewportSize({width,height:844});
+        }
         await sheet.locator('button[data-cp-close]').click();
         await checkClosed(slug, '#automation');
       }

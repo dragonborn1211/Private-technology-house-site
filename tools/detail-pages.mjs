@@ -34,29 +34,58 @@ export function reading(articles,url) {
 function solutionPages(html,lang) {
   const {document:d}=parseHTML(html);
   const en=lang==='en', prefix=en?'/en/':'/';
-  const [inputs,actions,test,failure,terms,more,back]=en?
-    ['What we need','How it works','How to check it','If something goes wrong','Setup and support','Questions','← All solutions']:
-    ['Что потребуется','Как это работает','Как проверить результат','Если что-то пошло не так','Подключение и поддержка','Вопросы','← Все решения'];
+  const [inputs,actions,example,limits,terms,more,back]=en?
+    ['What we need to start','How it works','Example','What to keep in mind','Setup and support','Questions','All solutions']:
+    ['Что нужно для запуска','Как это работает','Пример','Что важно учесть','Подключение и поддержка','Вопросы','Все решения'];
+  const step=(title,body,accent=false)=>'<section class="cp-st'+(accent?' is-now':'')+'"><h2 class="cp-lab mono">'+title+'</h2><p>'+esc(body)+'</p></section>';
+  const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
+  const link=(href,title,reverse=false)=>'<a class="sv-go" href="'+href+'">'+(reverse?arrow:'')+'<span>'+esc(title)+'</span>'+(reverse?'':arrow)+'</a>';
+  const price=en?'From 5,000 ₽ per month':'От 5 000 ₽ в месяц';
+  const items=en?[
+    'Setup, monitoring, troubleshooting and minor adjustments within the plan are included.',
+    'We agree on the scope, schedule, price and any third-party or AI usage limits and costs before launch. New features and integrations cost extra.',
+    'If you cancel, the automation stops. We can hand over the data we hold for you on request.'
+  ]:[
+    'В подписку входят запуск, контроль работы, устранение сбоев и небольшие настройки в пределах тарифа.',
+    'До запуска согласуем объём работы, сроки, стоимость, лимиты и расходы на сторонние сервисы и ИИ. Новые функции и интеграции оплачиваются отдельно.',
+    'Если вы отмените подписку, автоматизация остановится. По запросу передадим ваши данные, которые хранятся у нас.'
+  ];
   return Object.entries(solutions).map(([slug,content])=>{
-    const [h1,description,need,steps,check,issue,q,a,proof]=content[lang];
+    const [h1,description,need,steps,sample,limit,q,a,proof]=content[lang];
     const card=d.getElementById(slug);
     const label=clean(card.querySelector('.obj-h'));
+    // The catalogue owns the flow key (e.g. b24-report uses b24-digest), label and colour.
+    const diagram=card.querySelector('.flow-win').cloneNode(true);
+    const tag=diagram.querySelector('.win-tag');
+    const category=clean(tag), colour=tag.getAttribute('style');
+    const alternative=diagram.getAttribute('aria-label');
+    if(!alternative||!diagram.querySelector('canvas[data-flow]'))throw Error('Missing solution diagram: '+slug);
+    diagram.className='cp-win flow-win';
+    tag.textContent=en?'How it works':'Как устроено';
     const cta=card.querySelector('.tp-go[data-tg]').cloneNode(true);
     cta.className='btn btn-p';
-    const price=en?'From 5,000 ₽ per month. Setup and maintenance are included.':'От 5 000 ₽ в месяц. Запуск и сопровождение входят в подписку.';
-    const scope=en?'We agree on timing and price based on data volume, permissions and exceptions. Minor changes are included within the plan. New features and integrations cost extra. Check any external API or AI fees and limits before launch.':'Срок и цену согласуем по объёму данных, доступам и исключениям из правил. Небольшие настройки входят в тариф. Новые функции и интеграции оплачиваются отдельно. Лимиты и расходы на сторонние сервисы и ИИ уточняем до запуска.';
-    const support=en?'PTH checks the connection and investigates failures. On cancellation the workflow stops. You can request the data we hold.':'PTH следит за работой подключения и разбирает сбои. При отмене подписки обработка останавливается. По запросу передаём ваши данные с нашей стороны.';
     const serviceName=({ai:['AI-ассистенты','AI assistants'],bitrix24:['Интеграции','Integrations'],automation:['Автоматизация','Automation']})[content.service][+en];
-    const section=(title,body)=>'<h2>'+esc(title)+'</h2><p>'+esc(body)+'</p>';
     const path=prefix+'solutions/'+slug;
     return {slug,path,h1,description,title:label+' | Private Technology House',service:serviceData(SITE+path,label,description,5000,true),
-      body:'<article class="solution-body cp-faq"><p class="lead">'+esc(description)+'</p>'+
-      section(inputs,need)+section(actions,steps)+section(test,check)+section(failure,issue)+
-      '<a class="sv-go" href="'+prefix+'work/'+content.work+'">'+esc(proof)+' →</a>'+
-      section(terms,price+' '+scope)+'<p>'+support+'</p>'+cta.outerHTML+
-      '<h2>'+more+'</h2><details class="fq"><summary>'+esc(q)+'<i aria-hidden="true"></i></summary><p>'+esc(a)+'</p></details>'+
-      '<p class="cp-svc"><a class="sv-go" href="'+prefix+'automations#'+slug+'">'+back+'</a>'+
-      '<a class="sv-go" href="'+prefix+content.service+'">'+serviceName+' →</a></p></article>'};
+      body:`<article class="solution-body case-document cp-faq" style="${esc(colour)}">
+        <div class="case-overview">
+          <p class="cp-k mono">${esc(category)}</p>
+          <p class="cp-lead">${esc(description)}</p>
+          ${diagram.outerHTML}<noscript><p class="cp-note">${esc(alternative)}</p></noscript>
+          <div class="cp-story">${step(actions,steps)}${step(inputs,need,true)}</div>
+        </div>
+        <div class="cp-story">${step(example,sample)}${step(limits,limit,true)}</div>
+        <div class="cp-svc">${link(prefix+'work/'+content.work,proof)}</div>
+        <section class="cp-sec solution-plan">
+          <h2 class="cp-lab">${terms}</h2>
+          <ul class="cp-list">${items.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul>
+          <div class="solution-price"><strong>${price}</strong>${cta.outerHTML}</div>
+        </section>
+        <section class="cp-sec"><h2 class="cp-lab">${more}</h2>
+          <details class="fq"><summary>${esc(q)}<i aria-hidden="true"></i></summary><p>${esc(a)}</p></details>
+        </section>
+        <nav class="cp-svc">${link(prefix+'automations#'+slug,back,true)}${link(prefix+content.service,serviceName)}</nav>
+      </article>`};
   });
 }
 function render(item,en,template,versions,articles) {
@@ -87,7 +116,9 @@ function render(item,en,template,versions,articles) {
   }
   const ld=[{'@type':'BreadcrumbList','@id':url+'#breadcrumbs',itemListElement:[[home,prefix],[label,parent],[item.h1,item.path]].map(([name,p],i)=>({'@type':'ListItem',position:i+1,name,item:SITE+p}))},
     {'@type':'WebPage','@id':url+'#page',url,name:item.h1,description:item.description,inLanguage:en?'en':'ru',isPartOf:{'@id':SITE+'/#website'},publisher:{'@id':brand}},item.service,faqData(d,url)];
-  d.head.insertAdjacentHTML('beforeend',ld.filter(Boolean).map(dataTag).join('\n')+(work?'<link rel="stylesheet" href="/assets/case-page.css?v='+versions['case-page.css']+'"><noscript><style>.case-document .cp-win{display:none!important}</style></noscript>':''));
+  d.head.insertAdjacentHTML('beforeend',ld.filter(Boolean).map(dataTag).join('\n')+
+    '<link rel="stylesheet" href="/assets/case-page.css?v='+versions['case-page.css']+'">'+
+    '<noscript><style>.case-document .cp-win{display:none!important}</style></noscript>');
   return '<!doctype html>\n'+d.documentElement.outerHTML+'\n';
 }
 export function buildDetails(versions,articles) {
