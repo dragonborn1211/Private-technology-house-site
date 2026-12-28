@@ -4,12 +4,14 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseHTML } from 'linkedom';
-import { bundle, stage } from './blog-stage.mjs';
+import { prepareBuild } from './blog-publish.mjs';
 import { approvalBytes, revision } from './blog-content.mjs';
-import { renderPage, root } from './blog.mjs';
+import { ledger, root as project } from './blog.mjs';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'pth-closed-'));
+const root = mkdtempSync(path.join(tmpdir(), 'pth-closed-site-'));
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 const article = {
   id: 'closed-test', slug: 'closed-test', locale: 'ru', version: 1, status: 'published',
@@ -30,6 +32,11 @@ function withoutCover(html, selector = 'main') {
   assert.equal(content.querySelector('img,picture,svg image'), null, 'Social cover leaked into the blog');
 }
 try {
+  // Never verify production signatures with the disposable test key.
+  prepareBuild(project, root, true);
+  rmSync(path.join(root, ledger), { recursive: true, force: true });
+  const { bundle, stage } = await import(pathToFileURL(path.join(root, 'tools/blog-stage.mjs')));
+  const { renderPage } = await import(pathToFileURL(path.join(root, 'tools/blog.mjs')));
   writeFileSync(key, publicKey.export({ type: 'spki', format: 'pem' }));
   process.env.PTH_BLOG_PUBLIC_KEY = key;
   const first = packet(article);
@@ -89,4 +96,5 @@ try {
   console.log('PASS private staging, signed identity, duplicate, stale replay, changes, cache integrity, cleanup');
 } finally {
   rmSync(dir, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
 }

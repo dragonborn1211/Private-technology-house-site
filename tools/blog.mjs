@@ -324,12 +324,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (!file || !['validate', 'import', 'rollback'].includes(command)) throw new Error('Usage: node tools/blog.mjs validate|import FILE or rollback TRANSACTION');
   if (command === 'validate') console.log(readDraft(file).canonical);
   else {
-    const { publish, rollback } = await import('./blog-publish.mjs');
-    try {
+    // The publisher imports this module. Finish module evaluation before loading it.
+    import('./blog-publish.mjs').then(({ publish, rollback }) => {
       console.log(JSON.stringify(command === 'import' ? publish(file) : rollback(file)));
-    } catch (error) {
+    }).catch(error => {
       console.error('Blog operation failed:', error.code || 'invalid_package_or_build');
       process.exitCode = 1;
-    }
+    });
   }
 }
