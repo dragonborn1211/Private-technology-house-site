@@ -816,8 +816,13 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
   PAGES.forEach((f) => { if (foot(f) !== f0) bad.push(`${f}: подвал отличается от главной`); });
   const fl = [...f0.matchAll(/<a href="([^"]+)"/g)].map((m) => m[1]).filter((h) => !/t\.me|max\.ru|wa\.me|^tel:|^mailto:|^#top$|^#about$|^privacy$|^$/.test(h));
   const sid = idsOf('services.html');
-  fl.forEach((h) => { if (h === '/blog/') return; const [p0, id] = h.split('#'), pg = p0 + '.html'; if (!PAGES.includes(pg) || (id && !(pg === 'services.html' ? sid : idsOf(pg)).has(id))) bad.push(`подвал: ссылка ${h} ведёт в никуда`); });
-  if (fl.join(',') !== 'services,cases,automations,process,'+(blogInMenu?'/blog/,':'')+'services#faq,sites,apps,servers,care,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
+  // foot() убирает начальный слеш у всех ссылок, включая /blog/.
+  fl.forEach((h) => {
+    if (h === 'blog/' && blogInMenu && existsSync(path.join(root, 'blog/index.html'))) return;
+    const [p0, id] = h.split('#'), pg = p0 + '.html';
+    if (!PAGES.includes(pg) || (id && !(pg === 'services.html' ? sid : idsOf(pg)).has(id))) bad.push(`подвал: ссылка ${h} ведёт в никуда`);
+  });
+  if (fl.join(',') !== 'services,cases,automations,process,'+(blogInMenu?'blog/,':'')+'services#faq,sites,apps,servers,care,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
   // меню на 1024–1280 — одна строка и не наезжает на логотип и кнопки (RU и EN)
   for (const f of ['index.html', 'cases.html', 'process.html']) for (const lang of ['', '?lang=en']) for (const w of [1024, 1199, 1200, 1280]) {
     const page = await browser.newPage({ viewport: { width: w, height: 800 } });
