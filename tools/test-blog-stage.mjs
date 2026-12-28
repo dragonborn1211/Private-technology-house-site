@@ -4,9 +4,10 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseHTML } from 'linkedom';
 import { bundle, stage } from './blog-stage.mjs';
 import { approvalBytes, revision } from './blog-content.mjs';
-import { root } from './blog.mjs';
+import { renderPage, root } from './blog.mjs';
 
 const dir = mkdtempSync(path.join(tmpdir(), 'pth-closed-'));
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -23,6 +24,11 @@ const packet = a => ({
   signature: sign(null, approvalBytes(a), privateKey).toString('base64url'),
 });
 const key = path.join(dir, 'key.pem');
+function withoutCover(html, selector = 'main') {
+  const content = parseHTML(html).document.querySelector(selector);
+  assert.ok(content?.textContent.includes(article.title), 'Expected the test article');
+  assert.equal(content.querySelector('img,picture,svg image'), null, 'Social cover leaked into the blog');
+}
 try {
   writeFileSync(key, publicKey.export({ type: 'spki', format: 'pem' }));
   process.env.PTH_BLOG_PUBLIC_KEY = key;
@@ -37,6 +43,12 @@ try {
   assert.equal(attachment.digest, first.approvedRevision);
   assert.match(attachment.html, /&lt;test&gt;/);
   assert.doesNotMatch(attachment.html, /href="https?:|<script/);
+  const images = parseHTML(attachment.html).document.querySelectorAll('img');
+  assert.equal(images.length, 1);
+  assert.ok(images[0].closest('#review figure'));
+  assert.equal(images[0].getAttribute('src'), 'data:image/jpeg;base64,' + input.cover);
+  withoutCover(attachment.html, 'main article');
+  withoutCover(renderPage('preview', [input.article], input.article, true));
   for (const vk of [input.posts.max, input.posts.vk.slice(0, -1), '']) {
     assert.throws(() => bundle({ ...input, posts: { ...input.posts, vk } }), /invalid_post/);
   }
@@ -49,6 +61,9 @@ try {
   const file = name => path.join(dir, receipt.release, name);
   assert.deepEqual(stage(first, dir, '-'), receipt);
   const review = readFileSync(file('review.html'), 'utf8');
+  withoutCover(review);
+  withoutCover(readFileSync(file('blog/index.html'), 'utf8'));
+  withoutCover(readFileSync(file('blog/' + article.slug + '/index.html'), 'utf8'));
   assert.match(review, /noindex/);
   assert.doesNotMatch(review, /<script|<iframe|href="(?!#)/);
   assert.ok(JSON.parse(readFileSync(file('changes.json'))).urls.includes(article.canonical));
