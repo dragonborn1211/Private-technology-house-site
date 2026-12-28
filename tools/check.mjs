@@ -1449,8 +1449,12 @@ console.log('\nясность, B4 / B5 / B8: свет курсора, пульт
 {
   const bad = [];
   const eng = readFileSync(path.join(root, 'assets', 'engine.js'), 'utf8');
-  // после TASK-perf радиус — аргумент stepParticles (mob ? 0 : 110), толчок — (1 − ed / R) · 0.35 · f
-  if (!/stepParticles\([^)]*mob \? 0 : 110/.test(eng) || !/\(1 - ed \/ R\) \* 0\.35 \* f/.test(eng) || /\* 1\.6 \* f/.test(eng)) bad.push('engine.js: курсор всё ещё выметает частицы (нужны R 110, толчок 0.35, на телефоне 0)');
+  // Шестой аргумент stepParticles — радиус. Страница и Worker получают один и тот же набор.
+  const radius = /var args = \[now, f, shift, mouse\.cx - rootLeft, mouse\.cy - rootTop, mob \? 0 : 110,/.test(eng)
+    && eng.includes('function stepParticles(now, f, shift, mx, my, R,')
+    && eng.includes('stepParticles.apply(null, args)') && eng.includes('dispatchPhysics(ty, args)')
+    && eng.includes('args: args,') && eng.includes('stepParticles.apply(null, msg.args)');
+  if (!radius || !/\(1 - ed \/ R\) \* 0\.35 \* f/.test(eng) || /\* 1\.6 \* f/.test(eng)) bad.push('engine.js: проверьте радиус курсора и толчок (нужны R 110, толчок 0.35, на телефоне 0)');
   if (!/function phPop\(/.test(eng) || !/s\.burst === 'pop'\) popWait = s/.test(eng) || !/phPop\(BLD, ps\)/.test(eng) || /phPuff/.test(eng)) bad.push('engine.js: нет phPop или финал подвала не через него');
   for (const f of PAGES) {
     const h = src[f], all = (h.match(/data-pt-burst/g) || []).length, pop = (h.match(/<footer data-sec="foot" class="sec foot" data-pt-burst="pop">/g) || []).length;
