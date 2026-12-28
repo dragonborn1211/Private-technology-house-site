@@ -14,7 +14,8 @@ import { parseHTML } from 'linkedom';
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const root = path.resolve(here, '..');
 export const SITE = 'https://privatechouse.ru';
-export const PAGES = ['index', 'services', 'cases', 'automations', 'automation', 'process', 'sites', 'bitrix24', 'ai', 'apps', 'servers', 'care'];
+import { PAGES } from './routes.mjs';
+export { PAGES };
 export const ruPath = (name) => '/' + (name === 'index' ? '' : name);
 export const enPath = (name) => '/en/' + (name === 'index' ? '' : name);
 const ABS = /^(?:[a-z][a-z0-9+.-]*:|\/|#|\?)/i;
@@ -100,10 +101,11 @@ export function buildEn(name, ruHtml, i18nSrc) {
   return '<!doctype html>\n' + de.outerHTML + '\n';
 }
 
+import {prepare} from './search-meta.mjs';
 export function buildAll() {
   const src = readFileSync(path.join(root, 'assets', 'i18n.js'), 'utf8');
   const out = {};
-  for (const name of PAGES) out[path.join('en', name + '.html')] = buildEn(name, readFileSync(path.join(root, name + '.html'), 'utf8'), src);
+  for (const name of PAGES) out[path.join('en', name + '.html')] = prepare(buildEn(name, readFileSync(path.join(root, name + '.html'), 'utf8'), src),enPath(name));
   return out;
 }
 

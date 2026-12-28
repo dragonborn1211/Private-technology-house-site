@@ -951,6 +951,16 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 .sv-tl a:hover svg{transform:translateX(2px)}
 .sv-links{display:flex;flex-wrap:wrap;gap:4px 32px;margin:22px 0 0}
 .sv-links .sv-go{margin:0}
+/* В карточке сайтов две цены. Нижние ссылки в обеих колонках стоят на одной линии. */
+@media (min-width:761px){
+  #sites .sv-meta{grid-template-columns:repeat(2,minmax(max-content,1fr));column-gap:16px}
+}
+@media (min-width:1101px){
+  #sites .sv-details{display:flex;flex-direction:column;gap:22px}
+  #sites .sv-rows{align-self:stretch;flex:1}
+  #sites .sv-rows li{flex:auto}
+  #sites .sv-links{margin-top:0}
+}
 /* каталог шаблонов: что нужно от клиента, «Подключить» и ссылка на кейс */
 .tp-need{font:400 14px/1.55 Manrope,'Manrope fb',system-ui,sans-serif;color:#9DB0BC}
 .tp-need b{font-weight:500;color:#BCD3DE}
@@ -1357,3 +1367,27 @@ html.ck-open .menu-in{padding-bottom:180px}
 .sv-switch button[aria-pressed="true"]{border-color:rgba(238,243,246,.55);background:linear-gradient(115deg,#9FE5D1,#8ED8F8 55%,#B7A6F2);color:#0A121A}
 .sv-switch button:focus-visible{outline:2px solid #8ED8F8;outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.sv-switch button{transition:none}}
+
+/* Standalone case and solution pages reuse the service header, typography and contact block. */
+.detail-body{max-width:820px;margin:clamp(36px,6vh,72px) auto 0;overflow-wrap:anywhere}
+.detail-body h1{margin:28px 0 36px;font-size:clamp(38px,5vw,68px);line-height:1.09}
+.detail-body .crumbs{flex-wrap:wrap}
+.solution-body{font-size:clamp(17px,1.35vw,19px);line-height:1.65;color:#BCD3DE}
+.solution-body h2{color:#EEF3F6;font-weight:500;line-height:1.22;letter-spacing:-.03em;font-size:clamp(24px,2.4vw,32px);margin:36px 0 12px}
+.solution-body p{margin:0 0 16px}
+.solution-body .cp-svc,.solution-body .btn{margin-top:24px}
+.solution-body a.sv-go,.reading a.sv-go{white-space:normal;min-height:44px}
+.reading{display:grid;gap:12px;padding-top:36px}
+.reading h2{margin:0}
+
+@media (max-width:1100px){
+  html[data-detail] .pult.is-mini{visibility:hidden;pointer-events:none}
+}
+.pt a.sv-go.search-link{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+.wrap .search-links{margin-top:32px}
+@media (max-width:380px){.tp-act{column-gap:12px}}
+@media (scripting:none){
+  .cp.cp-faq-wrap[hidden]{display:block!important;position:static;pointer-events:auto;visibility:visible}
+  .cp-faq-wrap .cp-sheet,.cp-faq-wrap .cp-body{width:auto;position:static;transform:none;overflow:visible}
+  .cp-faq-wrap :is(.cp-scrim,.cp-bar,.cp-nx){display:none}
+}

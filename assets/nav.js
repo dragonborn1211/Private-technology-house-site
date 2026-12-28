@@ -90,7 +90,7 @@
   // WhatsApp [data-wa] — так же: wa.me/<номер>?text=<привет + черновик>
   var tgs = Array.prototype.slice.call(root.querySelectorAll('[data-tg]')), was = Array.prototype.slice.call(root.querySelectorAll('[data-wa]'));
   function tgLinks() {
-    var I = window.PTI18N, en = !!(I && I.lang === 'en');
+    var I = window.PTI18N, en = I ? I.lang === 'en' : document.documentElement.lang === 'en';
     function msg(a, k) { var t = (a.getAttribute(k) || '').replace(/\s+/g, ' ').trim(); return encodeURIComponent((en ? 'Hello!' : 'Здравствуйте!') + ' ' + (I ? I.t(t) : t)); }
     tgs.forEach(function (a) { a.href = 'https://t.me/dragonborne0?text=' + msg(a, 'data-tg'); });
     was.forEach(function (a) { a.href = 'https://wa.me/79090243995?text=' + msg(a, 'data-wa'); });
@@ -275,13 +275,14 @@ function showPhoto(opener, src, label, isCase) {
 }
 
 if (typeof document.createElement('dialog').showModal === 'function') {
-  const isEnglish = document.documentElement.lang === 'en';
-  const openLabel = isEnglish ? 'Enlarge image' : 'Увеличить изображение';
+  const openLabel = () => document.documentElement.lang === 'en' ? 'Enlarge image' : 'Увеличить изображение';
   document.querySelectorAll('img[src*="assets/cases/"], .obj img.site-shot').forEach((img) => {
     img.classList.add('case-photo');
     img.tabIndex = 0;
     img.setAttribute('role', 'button');
-    img.setAttribute('aria-label', img.alt ? openLabel + ': ' + img.alt : openLabel);
+    const label = () => img.setAttribute('aria-label', openLabel() + (img.alt ? ': ' + img.alt : ''));
+    label();
+    document.addEventListener('pt:lang', label);
     function open() {
       const source = img.closest('picture')?.querySelector('source[srcset]');
       const candidates = (source?.srcset || img.srcset).split(',').map((candidate) => {
@@ -289,7 +290,7 @@ if (typeof document.createElement('dialog').showModal === 'function') {
         return { url, width: parseInt(width, 10) || 0 };
       });
       candidates.sort((a, b) => b.width - a.width);
-      showPhoto(img, candidates[0]?.url || img.src, img.alt || openLabel, true);
+      showPhoto(img, candidates[0]?.url || img.src, img.alt || openLabel(), true);
     }
     img.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.button) return;

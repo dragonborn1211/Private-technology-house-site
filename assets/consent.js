@@ -14,7 +14,10 @@
 (function () {
   var YM_ID = 113667313;   // номер счётчика; 0 — Метрика выключена, плашки нет
   var KEY = 'pt-consent', de = document.documentElement, I = window.PTI18N, box = null, ymOn = false, ready = false, wait = [];
-  var PAGE = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '') || 'index';
+  // У несуществующего адреса и закрытого предпросмотра в пути могут быть произвольные данные.
+  var canonical = document.querySelector('link[rel="canonical"]');
+  var PAGE_PATH = canonical ? new URL(canonical.href).pathname : '/404';
+  var PAGE = PAGE_PATH.replace(/^\/en\//, '/').replace(/\/$/, '').split('/').pop() || 'index';
   if (!YM_ID) return;
   function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function put(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* хранилище запрещено — спросим на следующей странице */ } }
@@ -65,6 +68,7 @@
   function accept() { put('yes'); close(); whenReady(loadYm); }
   function decline() {
     var was = get() === 'yes' || ymOn;
+    ymOn = false; pend = [];
     put('no'); close();
     // передумал после «Принять»: стереть cookie и хранилище Метрики и начать страницу без неё
     if (was) { clearYm(); location.reload(); }
@@ -80,33 +84,36 @@
   }
   // код счётчика — из настроек Метрики («Код счётчика»), без <noscript>-пикселя: он считал бы без согласия
   function loadYm() {
-    if (ymOn) return; ymOn = true;
+    if (ymOn || get() === 'no') return; ymOn = true;
     var go = function () {
+      if (!ymOn) return;
       (function (m, e, t, r, i, k, a) {
         m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments); }; m[i].l = 1 * new Date();
         for (var j = 0; j < document.scripts.length; j++) { if (document.scripts[j].src === r) return; }
         k = e.createElement(t); a = e.getElementsByTagName(t)[0]; k.async = 1; k.src = r; a.parentNode.insertBefore(k, a);
       })(window, document, 'script', 'https://mc.yandex.ru/metrika/tag.js', 'ym');
-      window.ym(YM_ID, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, webvisor: true });
-      var p = pend; pend = []; p.forEach(function (g) { goal(g[0], g[1]); });
+      // Внешние ссылки могут включать телефон, имя и текст черновика. Передаём только тип канала.
+      window.ym(YM_ID, 'init', { clickmap: true, trackLinks: false, accurateTrackBounce: true, webvisor: true });
+      initialized = true;
+      var p = pend; pend = []; p.forEach(function (g) { window.ym(YM_ID, 'reachGoal', g[0], g[1]); });
     };
     if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 200);
   }
   // цель до кода счётчика (он ставится в простое) — в очередь, после init; до «Принять» — никуда
-  var pend = [];
+  var pend = [], initialized = false;
   function goal(id, params) {
-    if (!ymOn) return;
+    if (!ymOn && get() !== 'yes') return;
     params = params || {};
     params.context = params.context || {};
     params.context.page = PAGE_PATH;
     params.context.language = de.lang === 'en' ? 'en' : 'ru';
-    if (window.ym) window.ym(YM_ID, 'reachGoal', id, params);
+    if (initialized) window.ym(YM_ID, 'reachGoal', id, params);
     else pend.push([id, params]);
   }
   // формат услуги — по модулю / блоку (страница услуг, «Как работаем», главная) или по адресу ссылки
   var FMT = { sites: 'разово', apps: 'разово', servers: 'разово', projects: 'разово', 'p-sites': 'разово', 'p-servers': 'разово',
     care: 'подписка', automation: 'подписка', integrations: 'подписка', ai: 'подписка', subscription: 'подписка', subs: 'подписка', 'sub-how': 'подписка', 'p-care': 'подписка', 'p-automation': 'подписка', templates: 'подписка',
-    after: 'после запуска', objects: 'кейс', cases: 'кейс', 'cases-auto': 'кейс', works: 'кейс' };
+    after: 'после запуска', objects: 'кейс', cases: 'кейс', 'cases-auto': 'кейс', 'cases-servers': 'кейс', 'cases-app': 'кейс', works: 'кейс' };
   function fmtOf(el, href) {
     for (var n = el; n && n !== document.body; n = n.parentElement) {
       var k = n.id && FMT[n.id] ? n.id : n.getAttribute && n.getAttribute('data-sec');
@@ -115,6 +122,8 @@
     var m = /(?:^|\/)(services|process)(?:\.html)?#([\w-]+)/.exec(href || '') || /^#([\w-]+)/.exec(href || '');
     var id = m ? m[m.length - 1] : '';
     if (FMT[id]) return FMT[id];
+    if (de.dataset.detail === 'work' || /\/work\//.test(href)) return 'кейс';
+    if (de.dataset.detail === 'solution' || /\/solutions\//.test(href)) return 'подписка';
     if (/automations?(\.html)?([#?]|$)/.test(href || '')) return 'подписка';
     if (/cases(\.html)?([#?]|$)/.test(href || '')) return 'кейс';
     // страницы услуг (TASK-seo-2): ссылка на них или кнопка на них самих — формат направления
@@ -122,49 +131,58 @@
     if (sp) return /^(sites|apps|servers)$/.test(sp[1]) ? 'разово' : 'подписка';
     return 'общий';
   }
-  // Точный путь без параметров. Старые поля отчётов сохраняются.
-  var PAGE_PATH = location.pathname.replace(/(?:index)?\.html$/, '') || '/';
   var SERVICE = /^(sites|apps|servers|care|automation|automations|bitrix24|ai)$/.test(PAGE) ? PAGE : '';
   function nameOf(el) {
     // карточка-ссылка — по её заголовку (иначе в имя попадали подписи рисунка и описание)
     var h = el.querySelector && el.querySelector('h2, h3, h4, .obj-h, .svc-h');
-    var t = el.getAttribute('data-tg') || el.getAttribute('aria-label') || (h ? h.textContent : el.textContent) || '';
+    var t = el.getAttribute('aria-label') || (h ? h.textContent : el.textContent) || '';
     t = t.replace(/\s+/g, ' ').trim();
+    if (/[@]|(?:\d[\s()+-]*){7}|https?:\/\//i.test(t)) return el.tagName.toLowerCase();
     return (t.length > 60 ? t.slice(0, 59) + '…' : t) || el.tagName.toLowerCase();
   }
+  function channelOf(el) {
+    if (el.protocol === 'tel:') return ['phone', 'звонок'];
+    if (el.protocol === 'mailto:') return ['mail', 'почта'];
+    if (el.hostname === 'max.ru') return ['max', 'MAX'];
+    if (el.hostname === 'wa.me') return ['wa', 'WhatsApp'];
+    if (el.hostname === 't.me' && el.pathname === '/dragonborne0') return ['tg', 'Telegram'];
+    return null;
+  }
   function track(el, place) {
-    var href = el.getAttribute('href') || '', btn = nameOf(el), fmt = fmtOf(el, href), ch = /^tel:/.test(href) ? 'звонок' : /^mailto:/.test(href) ? 'почта' : /max\.ru/.test(href) ? 'MAX' : /wa\.me/.test(href) ? 'WhatsApp' : /t\.me\//.test(href) ? 'Telegram' : '';
+    var href = el.getAttribute('href') || '', channel = channelOf(el);
+    var btn = channel ? channel[1] : nameOf(el), fmt = fmtOf(el, href);
     var p1 = {}, p2 = {}, p3 = {};
     p3[btn] = place + ' · ' + PAGE; p2[fmt] = p3; p1['Нажатия'] = p2;
     var serviceBlock = el.closest('#sites, #apps, #servers, #care, #automation, #integrations, #ai');
     var service = serviceBlock ? serviceBlock.id : SERVICE;
     var context = { service: service, format: fmt, block: place };
+    var activeCase = el.closest('[data-case]') || (el.closest('[data-cp-foot]') && document.querySelector('[data-case]:not([hidden])'));
+    if (activeCase) context.case = activeCase.dataset.case.replace(/^case-/, '');
+    if (channel) context.channel = channel[0];
     p1.context = context;
     goal('cta', p1);
-    if (ch) { var q1 = {}, q2 = {}, q3 = {}; q3[fmt] = btn + ' · ' + PAGE; q2[ch] = q3; q1['Обращения'] = q2; q1.context = context; goal('lead', q1); }
-    return context;
+    if (channel) {
+      var q1 = {}, q2 = {}, q3 = {};
+      q3[fmt] = btn + ' · ' + PAGE; q2[channel[1]] = q3; q1['Обращения'] = q2; q1.context = context;
+      goal('lead', q1);
+      goal(channel[0], { place: place, context: context });
+    } else if (el.origin === location.origin && el.pathname !== location.pathname) {
+      var target = /^\/(?:en\/)?(sites|apps|servers|care|automation|bitrix24|ai)(?:\.html)?$/.exec(el.pathname);
+      if (target) goal('service_click', { target: target[1], context: context });
+    }
   }
 
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('[data-ck-open]')) { e.preventDefault(); open(); return; }
-    if (!ymOn) return;
+    if ((!ymOn && get() !== 'yes') || t.closest('.ck')) return;
     // любая кнопка и ссылка — цель cta, обращение — ещё и lead (track)
     var el = t.closest('a[href], button, summary, [role="button"]');
-    var context;
-    if (el) { var s0 = el.closest('[data-sec]'); context = track(el, s0 ? s0.getAttribute('data-sec') : el.closest('[data-topbar]') ? 'topbar' : el.closest('[data-menu]') ? 'menu' : el.closest('[data-pult]') ? 'пульт' : el.closest('.ck') ? 'cookie' : PAGE); }
-    // обращения: Telegram, Max, WhatsApp, звонок, почта; place — секция / липкая шапка / меню
-    var a = t.closest('a[href*="t.me/dragonborne0"], a[href*="max.ru/"], a[href*="wa.me/"], a[href^="tel:"], a[href^="mailto:"]');
-    if (a) {
-      var sec = a.closest('[data-sec]'), place = sec ? sec.getAttribute('data-sec') : a.closest('[data-topbar]') ? 'topbar' : a.closest('[data-menu]') ? 'menu' : PAGE;
-      var href = a.getAttribute('href');
-      if (/^tel:/.test(href)) goal('phone', { place: place, context: context });
-      else if (/^mailto:/.test(href)) goal('mail', { place: place, context: context });
-      else if (/max\.ru/.test(href)) goal('max', { place: place, context: context });
-      else if (/wa\.me/.test(href)) goal('wa', { place: place, context: context });
-      else goal('tg', { place: place, context: context, text: a.getAttribute('data-tg') || a.textContent.replace(/\s+/g, ' ').trim() });
-      return;
+    if (el) {
+      var section = el.closest('[data-sec]');
+      var place = section ? section.dataset.sec : el.closest('[data-topbar]') ? 'topbar' : el.closest('[data-menu]') ? 'menu' : el.closest('[data-pult]') ? 'пульт' : PAGE;
+      track(el, place);
     }
     var f = t.closest('[data-filter]');
     if (f) { goal('filter', { page: PAGE, value: f.getAttribute('data-filter') || 'all' }); return; }
@@ -173,13 +191,16 @@
   window.addEventListener('pt:lang', function () { if (window.PTI18N && window.PTI18N.lang === 'en') goal('lang_en'); });
   // панель разбора работы (assets/cases.js) открыла кейс — цель case_open, slug без «case-» (только после «Принять»: goal сам
   // проверяет); нажатие на призыв в панели — обычная цель tg
-  window.addEventListener('pt:case', function (e) { goal('case_open', { 'case': String((e && e.detail) || '') }); });
+  window.addEventListener('pt:case', function (e) {
+    var card = document.getElementById('case-' + e.detail);
+    if (card && card.querySelector('[data-cp-open]')) goal('case_open', { 'case': e.detail });
+  });
   // панель «Частые вопросы» (faq.js): page — где открыли (или откуда пришли по ссылке «Вопросы» в подвале)
   // по ссылке из подвала другой страницы панель открывается раньше, чем Метрика успевает загрузиться (первый экран при переходе
   // к #faq не собирается) — цель ждёт загрузки
   window.addEventListener('pt:faq', function (e) {
-    var p = { page: String((e && e.detail) || '') };
-    if (ymOn || get() !== 'yes') goal('faq_open', p); else whenReady(function () { goal('faq_open', p); });
+    var source = /^(index|services|automations|automation|bitrix24|sites|apps|care|servers|ai|cases|process|privacy|blog)$/.test(e.detail) ? e.detail : 'other';
+    goal('faq_open', { page: source });
   });
 
   var c = get();

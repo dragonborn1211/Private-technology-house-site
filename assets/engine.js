@@ -1611,6 +1611,7 @@
       function onLang(e) {
         if (!window.PTI18N || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         var lang = e.currentTarget.getAttribute('data-lang');
+        if (document.documentElement.hasAttribute('data-detail')) return;
         if (window.PTI18N.page === 'en') { if (lang === 'en') e.preventDefault(); return; }
         e.preventDefault();
         setLang(lang);
