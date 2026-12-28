@@ -79,8 +79,29 @@
     try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (/^_ym/.test(k)) localStorage.removeItem(k); } } catch (e) { /* нет хранилища */ }
   }
   // код счётчика — из настроек Метрики («Код счётчика»), без <noscript>-пикселя: он считал бы без согласия
+  function showYandexQuality() {
+    var footer = document.querySelector('.foot-req');
+    if (!footer) return;
+    var site = 'https://privatechouse.ru';
+    var link = document.createElement('a');
+    link.href = 'https://webmaster.yandex.ru/siteinfo/?site=' + site;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.style.cssText = 'display:inline-block;vertical-align:middle;margin:4px 0 4px 12px';
+    var badge = new Image(88, 31);
+    badge.alt = de.lang === 'en' ? 'Yandex Site Quality Index' : 'Индекс качества сайта по версии Яндекса';
+    badge.style.cssText = 'display:block;border-radius:8px';
+    badge.loading = 'lazy';
+    badge.referrerPolicy = 'no-referrer';
+    badge.onerror = function () { link.remove(); };
+    link.appendChild(badge);
+    footer.appendChild(link);
+    badge.src = 'https://yandex.ru/cycounter?' + site + '&theme=light&lang=' + (de.lang === 'en' ? 'en' : 'ru');
+  }
+
   function loadYm() {
     if (ymOn) return; ymOn = true;
+    showYandexQuality();
     var go = function () {
       (function (m, e, t, r, i, k, a) {
         m[i] = m[i] || function () { (m[i].a = m[i].a || []).push(arguments); }; m[i].l = 1 * new Date();
