@@ -18,7 +18,7 @@ export function serviceData(url,name,description,price,monthly) {
     offers:{'@type':'Offer',url,priceCurrency:'RUB',priceSpecification:spec}};
 }
 export function faqData(d,url) {
-  const mainEntity = [...d.querySelectorAll('details.fq')].map(e=>({'@type':'Question',name:clean(e.querySelector('summary')),
+  const mainEntity = [...d.querySelectorAll('details.fq,.solution-faq')].map(e=>({'@type':'Question',name:clean(e.querySelector('summary,.solution-question')),
     acceptedAnswer:{'@type':'Answer',text:clean(e.querySelector('p'))}}));
   return mainEntity.length ? {'@type':'FAQPage','@id':url+'#questions',mainEntity}:null;
 }
@@ -83,7 +83,13 @@ function solutionPages(html,lang) {
             <div class="solution-price"><strong>${price}</strong>${cta.outerHTML}</div>
           </section>
           <section class="cp-sec"><h2 class="cp-lab">${more}</h2>
-            <details class="fq"><summary>${esc(q)}<i aria-hidden="true"></i></summary><p>${esc(a)}</p></details>
+            <div class="solution-faq">
+              <button type="button" class="solution-question" id="solution-question" popovertarget="solution-answer">${esc(q)}<i aria-hidden="true"></i></button>
+              <div id="solution-answer" class="solution-answer" popover="auto" role="region" aria-labelledby="solution-question" data-pt-skip>
+                <p>${esc(a)}</p>
+                <button type="button" popovertarget="solution-answer" popovertargetaction="hide" aria-label="${en?'Close answer':'Закрыть ответ'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </div>
+            </div>
           </section>
           <nav class="cp-svc">${link(prefix+'automations#'+slug,back,true)}${link(prefix+content.service,serviceName)}</nav>
         </div>

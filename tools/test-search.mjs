@@ -13,6 +13,8 @@ import assert from 'node:assert/strict';
 const base = process.argv[2]||'http://127.0.0.1:8155';
 if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(base))throw Error('Use loopback');
 const registry=routes(blogEntries()), xml=readFileSync('sitemap.xml','utf8'), hashes=versions();
+// Git and bump write calendar dates. Midnight UTC would reject today's MSK builds until 03:00.
+const siteDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow'}).format(new Date());
 const errors=[], report=[], refs=new Map(), pages=new Map(),graph=new Map(), assets=new Set();
 const check=(condition,msg)=>{if(!condition)errors.push(msg)};
 const text=e=>e?.textContent.replace(/\s+/g,' ').trim();
@@ -55,7 +57,8 @@ try{
   c(all('link[rel=canonical]').length===1 && canonical===SITE+url,'canonical '+canonical);
   for(const [k,v] of [['url',canonical],['title',d.title],['description',desc]])c(v&&one('meta[property="og:'+k+'"]')?.content===v,'og '+k);
   const [stamp,...links]=parsed[1][index];
-  c(Number.isFinite(Date.parse(stamp))&&Date.parse(stamp)<=Date.now(),'date '+stamp);
+  const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(stamp);
+  c(Number.isFinite(Date.parse(stamp))&&(dateOnly?new Date(stamp).toISOString().slice(0,10)===stamp&&stamp<=siteDate:Date.parse(stamp)<=Date.now()),'date '+stamp);
   const htmlLinks=Object.fromEntries(all('link[hreflang]').map(e=>[e.getAttribute('hreflang'),e.href]));
   const ru=locale==='ru'?url:alternate, en=locale==='en'?url:alternate;
   for(const dict of [htmlLinks,Object.fromEntries(links)]) c(alternate?dict.ru===SITE+ru&&dict.en===SITE+en&&dict['x-default']===SITE+ru&&Object.keys(dict).length===3:!Object.keys(dict).length,'hreflang');
@@ -112,7 +115,11 @@ try{
   const visible=await page.locator('body').innerText();
   c(!/\[цена\]|about:blank#contact/.test(visible),'no JS placeholder');
   c(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no JS overflow');
-  if(faq)c(await page.locator('details.fq summary').first().isVisible(),'FAQ unavailable without JS');
+  if(faq)c(await page.locator('details.fq summary,.solution-question').first().isVisible(),'FAQ unavailable without JS');
+  if(url.includes('/solutions/')){
+    await page.locator('.solution-question').click();
+    c(await page.locator('.solution-answer p').isVisible(),'answer unavailable without JS');
+  }
   if(/\/(work|solutions)\//.test(url))c((await page.locator('main').innerText()).length>350,'short detail');
   report.push({url,status:resp.status,locale,canonical,h1,title:d.title,description:desc,links:outgoing.length,templates,visible:visible.length,ld:ld.map(o=>o['@type']),lastmod:stamp});
  }

@@ -13,7 +13,7 @@ async function checkSolution(page,slug,expected,width){
   assert.equal(await diagram.locator('canvas').getAttribute('data-flow'),expected.flow,slug);
   assert.equal(await page.locator('.solution-body .btn').getAttribute('data-tg'),expected.cta,slug);
   const end=page.locator('.solution-body .case-end.glass.fr');
-  for(const part of ['.solution-price .btn','.cp-list','details.fq summary','.cp-svc']) {
+  for(const part of ['.solution-price .btn','.cp-list','.solution-question','.cp-svc']) {
     assert.equal(await end.locator(part).count(),1,slug+' frame '+part);
   }
   // An empty canvas passes visibility checks. Check drawn pixels before any clicks.
@@ -30,6 +30,24 @@ async function checkSolution(page,slug,expected,width){
       stacked:flow.top>=lead.bottom,adjacent:flow.left>=lead.right};
   });
   assert(layout.aligned&&layout.fits&&(width<=980?layout.stacked:layout.adjacent),slug+' '+JSON.stringify(layout));
+}
+async function checkAnswer(page,slug){
+  const end=page.locator('.solution-body .case-end');
+  const question=end.locator('.solution-question'),answer=end.locator('.solution-answer');
+  const measure=()=>end.evaluate(n=>[n.offsetHeight,n.querySelector('.cp-svc').offsetTop,n.offsetWidth]);
+  await center(question);
+  await question.focus();
+  const before=await measure();
+  await question.press('Enter');
+  await answer.locator('p').waitFor({state:'visible'});
+  assert.deepEqual(await measure(),before,slug+' expanded frame');
+  assert(await answer.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth;
+  }),slug+' answer outside screen');
+  await page.keyboard.press('Escape');
+  await answer.waitFor({state:'hidden'});
+  assert.deepEqual(await measure(),before,slug+' collapsed frame');
 }
 for(const bt of [chromium,webkit]){
  const browser=await bt.launch();
@@ -71,9 +89,8 @@ for(const bt of [chromium,webkit]){
       const cta=page.locator('.solution-body a.btn');
       assert.equal(await cta.getAttribute('data-tg'),original);
       assert.match(await cta.getAttribute('href'),/^https:\/\/t\.me\//);
-      const summary=page.locator('.solution-body summary');
-      await center(summary);await summary.focus();await summary.press('Enter');assert.equal(await page.locator('details[open] p:visible').count(),1);
-      const checkFrame=()=>page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,off:[...document.querySelectorAll('main h1,main h2,main p,main a,main summary')].filter(e=>e.offsetWidth&&e.getBoundingClientRect().right>innerWidth+1).length}));
+      await checkAnswer(page,'site-leads');
+      const checkFrame=()=>page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth,off:[...document.querySelectorAll('main h1,main h2,main p,main a,main .solution-question')].filter(e=>e.offsetWidth&&e.getBoundingClientRect().right>innerWidth+1).length}));
       assert.deepEqual(await checkFrame(),{overflow:false,off:0});
       await page.reload();await cta.waitFor();
       const reverse=locale==='ru'?'en':'ru';
@@ -93,6 +110,7 @@ for(const bt of [chromium,webkit]){
         if(slug==='site-leads')continue;
         await page.goto(origin+prefix+'solutions/'+slug);
         await checkSolution(page,slug,expected[slug],width);
+        await checkAnswer(page,slug);
         assert.equal(await page.locator('.solution-body a[href*="/work/"]').getAttribute('href'),prefix+'work/'+info.work);
         assert.equal(await page.locator('.solution-body nav a').first().getAttribute('href'),prefix+'automations#'+slug);
       }

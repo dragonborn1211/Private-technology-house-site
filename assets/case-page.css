@@ -39,6 +39,36 @@
 .solution-price strong{color:var(--tc);font-size:clamp(20px,1.65vw,26px);font-weight:500;letter-spacing:-.03em}
 .solution-body nav .sv-go:first-child svg{rotate:180deg}
 .solution-body .sv-go span{min-width:0}
+/* Ответ открывается в верхнем слое браузера. Размеры карточки и положение ссылок не меняются. */
+.solution-faq{border-block:1px solid rgba(188,211,222,.12)}
+.solution-question{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:60px;padding:15px 0;border:0;background:none;color:#eef3f6;font:inherit;font-size:17px;font-weight:500;line-height:1.35;text-align:start}
+.solution-question i{position:relative;flex:none;width:28px;height:28px;border:1px solid rgba(188,211,222,.22);border-radius:50%;color:#bcd3de}
+.solution-question i::before,.solution-question i::after{content:"";position:absolute;inset:0;width:10px;height:1.5px;background:currentColor;margin:auto}
+.solution-question i::after{transform:rotate(90deg)}
+.solution-question:is(:hover,:focus-visible) i,.solution-faq:has(:popover-open) i{color:var(--tc);border-color:currentColor}
+.solution-faq:has(:popover-open) i::after{transform:none}
+.solution-answer{width:min(540px,100vw - 2 * var(--pad));max-height:calc(100dvh - 40px);padding:20px 56px 20px 22px;overflow:auto;overscroll-behavior:contain;color:#dce7ee;background:#14202b;border:1px solid rgba(188,211,222,.35);border-radius:20px;box-shadow:0 12px 48px #02091199;font:inherit;text-align:start}
+.solution-answer p{font-size:16px;line-height:1.6;margin:0}
+.solution-answer button{position:absolute;right:6px;top:8px;display:grid;place-items:center;width:44px;height:44px;border:0;background:none;color:#bcd3de}
+.solution-answer button:hover{color:var(--tc)}
+.solution-answer svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+@media(max-width:380px){
+  .solution-answer{padding:14px 44px 14px 16px}
+  .solution-answer p{line-height:1.45}
+  .solution-answer button{top:3px;right:2px}
+}
+@supports (position-area:top){
+  .solution-answer{inset:auto;position-area:top;position-try-fallbacks:flip-block;margin:10px 0}
+}
+@media(prefers-reduced-motion:no-preference){
+  .solution-question i::after{transition:transform .22s ease}
+  .solution-answer:popover-open{animation:answer-in .18s ease-out}
+  @keyframes answer-in{from{opacity:0;transform:translateY(4px)}}
+}
+@supports not selector(:popover-open){
+  .solution-question i,.solution-answer button{display:none}
+  .solution-answer{width:100%;padding:0 0 18px;background:none;border:0;box-shadow:none}
+}
 @media (min-width:981px){
   .case-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--case-gap);grid-template-rows:auto auto 1fr}
   .case-overview > :is(.cp-win,.cp-shot,noscript){grid-area:1/2/4/3;width:100%;margin:0;align-self:start}
