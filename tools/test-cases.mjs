@@ -40,8 +40,10 @@ async function staticPages(browser, lang) {
       for (const paragraph of catalog.querySelectorAll('[data-case="' + slug + '"] p, [data-case="' + slug + '"] li')) {
         assert.ok(text(body).includes(text(paragraph)), 'Missing case text at ' + url);
       }
-      assert(body.querySelector('a[href="' + base + 'cases"]'));
-      assert(body.querySelector('.cp-cta a[href]'));
+      const actions = body.querySelector('.case-end.glass.fr');
+      assert(actions, 'Missing case actions frame at ' + url);
+      assert(actions.querySelector('a[href="' + base + 'cases"]'));
+      assert(actions.querySelector('.cp-cta a[href]'));
       assert(await page.locator('.case-document .cp-lead').isVisible(), url);
       if (body.querySelector('canvas')) {
         const label = body.querySelector('.cp-win').getAttribute('aria-label');

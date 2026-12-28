@@ -1856,7 +1856,7 @@
         root.classList.add('pt-on');
         // режим «сразу»: на первые кадры переходы выключены (.pt-instant) — секции получают s-done в том же кадре, что
         // снимается .pt-boot, и ничего не проявляется постепенно
-        if (MODE === 'instant') root.classList.add('pt-instant');
+        root.classList.add('pt-instant');
         // текст и рамки уже скрыты движком — фиксируем это без переходов и открываем секции (см. .pt-boot в site.css)
         void root.offsetWidth;
         root.classList.remove('pt-boot');
@@ -1871,9 +1871,9 @@
         if (rm) { snap(); frame(performance.now()); }
         else {
           seed(); start();
-          requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('pt-instant'); }); });
           if (window.PTScroll && window.PTScroll.arrive) window.PTScroll.arrive(anchorTarget());
         }
+        requestAnimationFrame(function () { requestAnimationFrame(function () { root.classList.remove('pt-instant'); }); });
         setProg(); typeLabel('✓ ready'); pultShown = true; pultMini(true); root.classList.add('pt-booted');
       } else {
         setTimeout(function () { if (alive) runSteps([
@@ -1921,9 +1921,14 @@
       }
       // страница открыта в этой вкладке: при возврате на неё — режим «сразу»
       if (AUTO_MODE) try { var seenNow = JSON.parse(sessionStorage.getItem('pt-seen') || '[]'); if (seenNow.indexOf(PAGE) < 0) { seenNow.push(PAGE); sessionStorage.setItem('pt-seen', JSON.stringify(seenNow)); } } catch (e) { /* хранилище запрещено */ }
-      // «Назад» из кэша браузера (bfcache): страница вернулась целиком, сборка уже готова — только возобновляем кадры.
+      // «Назад»/«Вперёд» из bfcache: оставляем позицию чтения и фильтры, повторяем луч без пересборки.
       // unload / beforeunload не вешаем: они отключают bfcache
-      window.addEventListener('pageshow', function (e) { if (e.persisted) { prev = performance.now(); qPause(500); start(); } });
+      window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        prev = performance.now(); qPause(500); start();
+        // Сборка подвала могла начаться перед уходом со страницы. Она не должна отменять переход.
+        if (!rm && MODE !== 'instant') requestAnimationFrame(function () { if (alive) line(beamEl, FAST_LD); });
+      });
       // панель замеров (?hud, assets/perf-hud.js): разрешение холста частиц и вид прокрутки колесом
       // boot, late, first — для панели замеров (TASK-hud2.md, 2); first — undefined, пока первый экран не собран
       // q — уровень облегчения движка (панель брала его из sessionStorage и не видела ?pt-q), alt — «через кадр»

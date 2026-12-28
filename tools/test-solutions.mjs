@@ -12,6 +12,10 @@ async function checkSolution(page,slug,expected,width){
   assert.equal(await diagram.getAttribute('aria-label'),expected.label,slug);
   assert.equal(await diagram.locator('canvas').getAttribute('data-flow'),expected.flow,slug);
   assert.equal(await page.locator('.solution-body .btn').getAttribute('data-tg'),expected.cta,slug);
+  const end=page.locator('.solution-body .case-end.glass.fr');
+  for(const part of ['.solution-price .btn','.cp-list','details.fq summary','.cp-svc']) {
+    assert.equal(await end.locator(part).count(),1,slug+' frame '+part);
+  }
   // An empty canvas passes visibility checks. Check drawn pixels before any clicks.
   await page.waitForFunction(()=>{
     const cv=document.querySelector('.case-overview canvas[data-flow]');

@@ -222,8 +222,9 @@
   // «Два формата» со ссылками на направления, в каталоге — шаги подключения; на телефоне и
   // средних ширинах так бывает), она прячется, пока их не прокрутят. На телефоне она есть только на первом экране:
   // ниже свёрнутый пульт ложился поверх карточек всех секций.
-  var guard = hero ? Array.prototype.slice.call(hero.querySelectorAll('[data-obj], .hero-act .btn, .hero-act .lnk, .trust, .sv-fmt, .sv-step')) : [];
-  var phone = window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
+  var guard = hero ? Array.prototype.slice.call(hero.querySelectorAll('[data-obj], .hero-act .btn, .hero-act .lnk, .trust, .sv-fmt, .sv-step, .sv-hcta, .sv-price-example, .sv-h1, .lead')) : [];
+  // Пока боковое поле 5vw уже правого края кнопки (18 + 44), она накрывает следующую секцию.
+  var narrowGutter = window.matchMedia ? window.matchMedia('(max-width: 1239px)') : null;
   // Места кнопки и границы первого экрана — в переменных, в координатах документа (TASK-perf.md, 3.3): раньше каждый кадр
   // прокрутки читал offset* пульта и getBoundingClientRect всех границ. Перемеряем на resize, при смене раскладки страницы
   // (ResizeObserver) и при смене классов пульта; первый экран не в кадре — границы не нужны
@@ -233,7 +234,7 @@
     for (var k = 0; k < guard.length; k++) { var r = guard[k].getBoundingClientRect(); gDoc.push([r.left, r.top + sy, r.right, r.bottom + sy, r.width]); }
     hDoc = hero ? hero.getBoundingClientRect().bottom + sy : 0;
   }
-  if (hero && 'ResizeObserver' in window) new ResizeObserver(function () { gDoc = null; }).observe(root);
+  if (hero && pult && 'ResizeObserver' in window) new ResizeObserver(function () { gDoc = null; onScroll(); }).observe(hero);
   function guardPult() {
     if (!pult) return;
     var off = false;
@@ -244,12 +245,12 @@
       // getBoundingClientRect выходило бы «стоит по центру внизу» — кнопка пряталась и не возвращалась до прокрутки
       if (!pBox) { var bl = pult.offsetLeft, bb = pult.offsetTop + pult.offsetHeight; pBox = { left: bl, right: bl + 44, top: bb - 44, bottom: bb }; }
       var p = pBox, sy = window.scrollY;
-      if (hero && !heroIn) off = !!(phone && phone.matches);
+      if (hero && !heroIn) off = !!(narrowGutter && narrowGutter.matches);
       else {
         if (!gDoc) measureGuard();
         // телефон: только пока под кнопкой сам первый экран. Первый экран страницы услуг короче окна, и раньше (правило
         // «первый экран целиком ушёл вверх») ↻ ложилась на заголовок и текст следующей секции
-        if (phone && phone.matches && hero && hDoc - sy < p.bottom) off = true;
+        if (narrowGutter && narrowGutter.matches && hero && hDoc - sy < p.bottom) off = true;
         for (var k = 0; k < gDoc.length && !off; k++) { var g = gDoc[k]; off = g[4] > 0 && g[2] > p.left && g[0] < p.right && g[3] - sy > p.top && g[1] - sy < p.bottom; }
       }
     }

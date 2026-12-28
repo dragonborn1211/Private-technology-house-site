@@ -2,50 +2,6 @@
 (() => {
   const page = document.querySelector('main.blog');
   if (!page) return;
-  // На страницах для чтения нет WebGL-движка. Общий след запускается только от мыши.
-  function cursorTrail(root) {
-    if (!root || !window.PTSmoke || root.querySelector('[data-pt-smoke]')) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    let smoke, frame = 0, last = 0;
-    function resize() {
-      smoke.resize(innerWidth, innerHeight);
-    }
-    function clear() {
-      if (!smoke) return;
-      cancelAnimationFrame(frame);
-      frame = 0;
-      smoke.leave();
-      smoke.clear();
-    }
-    function draw(now) {
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
-      last = now;
-      frame = smoke.draw(dt, dt * 60, innerWidth < 760) ? requestAnimationFrame(draw) : 0;
-    }
-    function move(event) {
-      if (event.pointerType !== 'mouse' || reduced.matches || document.hidden) return;
-      if (!smoke) {
-        const canvas = document.createElement('canvas');
-        canvas.style.visibility = 'hidden';
-        canvas.setAttribute('data-pt-smoke', '');
-        canvas.setAttribute('aria-hidden', 'true');
-        smoke = window.PTSmoke(canvas);
-        if (!smoke) return;
-        resize();
-        root.prepend(canvas);
-        window.addEventListener('resize', resize);
-        document.addEventListener('visibilitychange', clear);
-        reduced.addEventListener('change', clear);
-      }
-      smoke.move(event);
-      if (frame) return;
-      last = performance.now();
-      frame = requestAnimationFrame(draw);
-    }
-    window.addEventListener('pointermove', move, { passive:true });
-    window.addEventListener('pointerout', e => { if (!e.relatedTarget) smoke?.leave(); });
-  }
-  cursorTrail(page.closest('#pt-site'));
   const list = page.querySelector('.blog-list');
   const back = page.querySelector('.blog-end [data-back]');
   const locale = document.documentElement.lang;

@@ -171,6 +171,7 @@ html:not(.cp-lock) .pt-on .sec.pt-wait:not([data-sec="hero"]) > *{clip-path:inse
    уровней текста. Появляется вместе со сборкой окна; цвет — --tc */
 .win-tag{position:absolute;left:12px;top:12px;z-index:2;display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 24px);padding:6px 12px;border-radius:999px;background:rgba(10,18,26,.78);border:1px solid color-mix(in srgb,var(--tc) 40%,transparent);font:500 13px/1.2 Manrope,'Manrope fb',system-ui,sans-serif;color:var(--tc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .win-tag::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+#case-vps-recovery .win-tag{white-space:normal;text-wrap:balance}
 .site > .win-tag{top:42px}
 .pt-on .sec .win-tag{transition:opacity .5s ease .25s,transform .5s cubic-bezier(.2,.7,.2,1) .25s}
 .pt-on .sec:not(.s-done) .win-tag{opacity:0;transform:translateY(-6px)}
@@ -270,6 +271,7 @@ html.cp-lock,html.cp-lock body{overflow:hidden}
 .pt-on .sec:not(.s-skel):not(.s-text):not(.s-done) .faq-link .fa{opacity:0}
 @media (max-width:900px){.faq-link{grid-template-columns:minmax(0,1fr) auto;gap:10px 20px}.faq-link .ft{grid-row:2;text-align:left;max-width:none}.faq-link .fa{grid-column:2;grid-row:1 / 3}}
 @media (max-width:760px){.faq-link{padding:22px 20px}}
+@media (max-width:390px){.faq-link .fk{grid-column:1 / -1;white-space:normal}.faq-link .fa{grid-row:2}}
 @media (prefers-reduced-motion:reduce){.faq-link .fa svg{transition:none}}
 .cp-faq .cp-grp{margin:34px 0 0}
 .cp-faq .cp-grp:first-of-type{margin-top:28px}
@@ -457,6 +459,7 @@ html.cp-lock,html.cp-lock body{overflow:hidden}
 /* узкая панель (телефон, окно ~1100–1180 px): слова мельче; не влезают (320 px, длинные английские) — ряд листается вбок, модуль
    подкручивает его к активной вкладке. Отступ сверху — чтобы прокрутка не срезала свечение полоски */
 @container (max-width:540px){.cx{gap:12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding-top:6px;margin-top:-6px}.cx::-webkit-scrollbar{display:none}.cx-l{font-size:13px}}
+@container (max-width:350px){.cx{gap:4px;margin-inline:-10px}.cx-l{font-size:12px;letter-spacing:-.02em}}
 @media (max-width:760px){.ps{left:auto;bottom:auto;top:50%;right:calc(100% + 66px);transform:translateY(-50%)}.obj-foot{flex-direction:column;align-items:stretch;left:16px;right:12px;bottom:12px;gap:10px}.obj-cw{max-width:none}.nav2{align-self:flex-end}.obj-ct{font-size:26px}.obj-cap{-webkit-line-clamp:3;line-clamp:3}}
 /* без анимации: автосмены нет — кольцо до неё и «пауза» не нужны */
 @media (prefers-reduced-motion:reduce){.hero-obj,.pt-on .sec .hero-obj.fr,.obj-cw,.nb .ar{transition:none}.rg .rv,.ps{display:none}}
@@ -577,7 +580,7 @@ html.pt-lock .sec,html.pt-lock .topbar,html.pt-lock .pult{visibility:hidden;tran
 .pult.is-off{visibility:hidden}
 @media (max-width:760px){
 .hero-h,.hero-h:lang(en){font-size:40px}
-.hero-h:lang(ru){font-size:38px}
+.hero-h:lang(ru){font-size:min(38px,10.4vw)}
 .hero-obj{min-height:540px}
 /* строка лога пульта на телефоне не помещалась и обрезалась до одной буквы («● h») — её нет: точка, кнопка и полоска
    прогресса (TASK-polish-2.md, 2) */
@@ -771,7 +774,7 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 @media (max-width:1100px){.sv-mod{grid-template-columns:minmax(0,1fr);gap:28px}.sv-steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}.sv-paths{grid-template-columns:minmax(0,1fr)}.sv-faq{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
 .sv-head{padding-top:4px}
-.sv-h1{font-size:40px}
+.sv-h1{font-size:min(40px,11.25vw)}
 .pt a.sv-fw{font-size:30px}
 .sv-f{padding:16px 16px 10px}
 .sv-fl{gap:0 18px}
@@ -889,6 +892,13 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 [data-sec^="cases"] .obj-tx{gap:6px}
 [data-sec^="cases"] .obj>.fr{aspect-ratio:16/10}
 [data-sec^="cases"] .obj>.flow-win{min-height:218px}
+/* Когда во всём разделе одна работа, её превью и описание идут рядом. */
+@media (min-width:761px){
+  [data-sec^="cases"] .obj-grid-3 > .obj:only-child{grid-column:1/-1;display:grid;grid-template-columns:42% minmax(0,1fr);align-items:center;gap:clamp(20px,3vw,40px);padding:14px}
+  [data-sec^="cases"] .obj:only-child > .flow-win{width:100%;aspect-ratio:2/1}
+  [data-sec^="cases"] .obj:only-child > .obj-tx{align-self:stretch;padding:clamp(8px,1.3vw,18px) clamp(10px,2vw,28px) clamp(8px,1.3vw,18px) 0;gap:14px}
+  [data-sec^="cases"] .obj:only-child .obj-h{font-size:clamp(22px,2.4vw,34px);line-height:1.2;letter-spacing:-.03em;text-wrap:balance}
+}
 @media (max-width:760px){
   [data-sec^="cases"] .obj-grid{gap:12px}
   [data-sec^="cases"] .obj{padding:10px 12px 14px;gap:12px}
@@ -970,7 +980,8 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 .sv-tl svg{flex:none;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:transform .3s cubic-bezier(.3,.7,.2,1),opacity .9s ease}
 .sv-tl a:hover svg{transform:translateX(2px)}
 .sv-links{display:flex;flex-wrap:wrap;gap:4px 32px;margin:22px 0 0}
-.sv-links .sv-go{margin:0}
+.pt .sv-links a.sv-go{margin:0}
+.pt .sv-path > a.sv-go,.sv-path > .sv-pd:last-child:has(> a.sv-go:only-child){margin-top:auto}
 /* В карточке сайтов две цены. Нижние ссылки в обеих колонках стоят на одной линии. */
 @media (min-width:761px){
   #sites .sv-meta{grid-template-columns:repeat(2,minmax(max-content,1fr));column-gap:16px}
@@ -1058,7 +1069,7 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 /* страница для чтения (privacy.html): без движка частиц, одна колонка до 720 px */
 .doc{padding:clamp(32px,6vh,72px) 0 clamp(72px,10vh,120px)}
 .doc-in{max-width:720px}
-.doc-in h1{margin:22px 0 10px;font-weight:300;font-size:clamp(36px,5vw,64px);line-height:1.05;letter-spacing:-.04em;color:#EEF3F6}
+.doc-in h1{margin:22px 0 10px;font-weight:300;font-size:clamp(min(36px,9vw),5vw,64px);line-height:1.05;letter-spacing:-.04em;color:#EEF3F6}
 .doc-ed{margin:0 0 36px;font-size:14px;color:#8FAEC0}
 .doc-in h2{margin:40px 0 12px;font-size:22px;font-weight:500;letter-spacing:-.01em;color:#EEF3F6}
 .doc-in p,.doc-in li{font-size:16px;line-height:1.7;color:#BCD3DE}
@@ -1129,6 +1140,11 @@ header.section + .sv-paths{margin-block-start:clamp(24px,3vw,40px)}
 @media (max-width:760px){.pr-head{flex-direction:column;align-items:flex-start;gap:12px}}
 /* сводка «Разово / Ежемесячно» на телефоне: «AI» не уходит на строку один (390 и 414 — одна строка) */
 @media (max-width:760px){.sv-fl{gap:0 12px}.pt .sv-fl a{gap:6px}}
+@media (max-width:360px){
+  .sv-f{padding-inline:12px;column-gap:8px}
+  .pt a.sv-fw{font-size:27px}
+  .sv-fl:has(> a:nth-child(4)){column-gap:8px;font-size:13px}
+}
 /* отклик на цели якоря (scroll.js, arrive; TASK-clarity.md, B1.2): рамка вспыхивает цветом направления и за 1.1 с гаснет к
    своей тени (кадра 100 % нет — анимация возвращается к собственной тени элемента без скачка); у цели без рамки (секция,
    строка группы) вспыхивает заголовок */
@@ -1335,6 +1351,12 @@ html.ck-open .menu-in{padding-bottom:180px}
 
 .who-photo{display:block;flex:none;width:96px;border-radius:18px;align-self:start;cursor:zoom-in}
 .who-photo img{display:block}
+@media (max-width:360px){
+  .who-top{gap:12px}
+  .who-photo,.who-ph{width:76px}
+  .who-ph{height:95px}
+  .who-n{font-size:22px}
+}
 .who-view{padding:0;border:0;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow:visible;background:transparent;color:#EEF3F6}
 .who-view::backdrop{background:rgba(5,10,16,.86)}
 .who-frame{position:relative;padding:3px;border-radius:22px;background:linear-gradient(120deg,#8ED8F8,#7FA8FF,#B7A6F2,#9FE5D1,#8ED8F8);background-size:300% 300%;animation:who-shimmer 6s ease infinite;box-shadow:0 0 36px rgba(142,216,248,.28)}
@@ -1393,14 +1415,15 @@ html.ck-open .menu-in{padding-bottom:180px}
 .detail-body{max-width:820px;margin:clamp(36px,6vh,72px) auto 0;overflow-wrap:anywhere}
 .detail-body h1{margin:28px 0 36px;font-size:clamp(38px,5vw,68px);line-height:1.09}
 .detail-body .crumbs{flex-wrap:wrap}
-.reading a.sv-go{white-space:normal;min-height:44px}
+.pt .reading a.sv-go{white-space:normal;min-height:44px;margin:0;text-wrap:balance;justify-self:start;max-width:100%;overflow-wrap:anywhere}
+.reading a.sv-go svg{flex:none}
 .reading{display:grid;gap:12px;padding-top:36px}
 .reading h2{margin:0}
 
 @media (max-width:1100px){
   html[data-detail] .pult.is-mini{visibility:hidden;pointer-events:none}
 }
-.pt a.sv-go.search-link{white-space:normal;overflow-wrap:anywhere;line-height:1.55}
+.pt a.sv-go.search-link{white-space:normal;overflow-wrap:anywhere;line-height:1.55;text-wrap:balance}
 .wrap .search-links{margin-top:32px}
 @media (max-width:380px){.tp-act{column-gap:12px}}
 @media (scripting:none){

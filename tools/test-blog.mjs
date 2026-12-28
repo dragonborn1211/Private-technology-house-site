@@ -75,6 +75,19 @@ try {
             httpCredentials: { username: 'pth', password, origin: base } });
           const page = await context.newPage();
           page.setDefaultTimeout(20000);
+          await page.addInitScript(() => {
+            window.sawBeam = false;
+            document.addEventListener('animationstart', e => {
+              if (e.target.matches('[data-lang-beam],[data-scan-beam]')) window.sawBeam = true;
+            });
+          });
+          const checkIntro = async () => {
+            await page.waitForFunction(() => document.querySelector('#pt-site.pt-on.g-on main.blog.s-done') &&
+              document.querySelector('[data-pt-canvas]')?.width >= innerWidth);
+            if (motion === 'reduce') assert.equal(await page.evaluate(() => window.sawBeam), false);
+            else await page.waitForFunction(() => window.sawBeam);
+            await page.waitForFunction(() => getComputedStyle(document.querySelector('main h1')).opacity === '1');
+          };
           const errors = [];
           await context.route('**/*', route => {
             if (new URL(route.request().url()).origin === base) return route.continue();
@@ -116,7 +129,7 @@ try {
           assert.equal(response.status(), 200);
           assert.equal(response.headers()['cache-control'], 'private, no-store');
           assert.match(response.headers()['x-robots-tag'], /noindex/);
-          await page.locator('.blog-head').evaluate(el => Promise.all(el.getAnimations().map(anim => anim.finished)));
+          await checkIntro();
           const list = page.locator('.blog-list');
           assert.equal(await list.locator('li').count(), drafts.length);
           assert.equal(await list.locator('img').count(), 0);
@@ -128,7 +141,7 @@ try {
           assert.equal(await page.locator('h1').textContent(), draft.title);
           assert.match(await page.locator('meta[name=robots]').getAttribute('content'), /noindex/);
           assert.equal(await page.locator('link[rel=canonical], main img, script[src*="consent.js"]').count(), 0);
-          assert.equal(await page.locator('.blog-head').evaluate(el => getComputedStyle(el).animationName), motion === 'reduce' ? 'none' : 'blog-appear');
+          await checkIntro();
           await shot('article');
           if (await page.locator('.blog-toc').count()) {
             await page.locator('.blog-toc a').first().focus();
@@ -139,6 +152,7 @@ try {
           await page.getByRole('link', { name: 'Вернуться в блог' }).click();
           // Returning to the catalog starts another navigation. Wait for the shared menu script.
           await page.waitForURL(base + '/__blog-preview/', { waitUntil: 'load' });
+          await checkIntro();
           assert.equal(new URL(page.url()).pathname, '/__blog-preview/');
           if (width < 1200) {
             await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -180,6 +194,7 @@ try {
           await page.locator('.reading a[href="/blog/browser"]').first().click();
           await page.waitForURL('**/blog/browser');
           assert.equal(await page.locator('h1').textContent(), synthetic.title);
+          await checkIntro();
           assert.deepEqual(errors, [], label + ' browser errors');
           await context.close();
           console.log(engine.name(), width, motion, 'OK');

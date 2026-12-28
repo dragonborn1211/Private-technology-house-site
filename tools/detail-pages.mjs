@@ -25,11 +25,12 @@ export function faqData(d,url) {
 export function dataTag(node) {
   return '<script type="application/ld+json">'+json({'@context':'https://schema.org',...node})+'</script>';
 }
+const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
 export function reading(articles,url) {
   const related=articles.filter(a=>a.related.includes(url));
   if(!related.length) return '';
   return '<div class="wrap reading"><h2 class="obj-h">'+(url.startsWith('/en/')?'From the blog':'По теме в блоге')+'</h2>'+
-    related.map(a=>'<a class="sv-go" href="'+esc(a.url)+'">'+esc(a.title)+' →</a>').join('')+'</div>';
+    related.map(a=>'<a class="sv-go" href="'+esc(a.url)+'"><span>'+esc(a.title)+'</span>'+arrow+'</a>').join('')+'</div>';
 }
 function solutionPages(html,lang) {
   const {document:d}=parseHTML(html);
@@ -38,7 +39,6 @@ function solutionPages(html,lang) {
     ['What we need to start','How it works','Example','What to keep in mind','Setup and support','Questions','All solutions']:
     ['Что нужно для запуска','Как это работает','Пример','Что важно учесть','Подключение и поддержка','Вопросы','Все решения'];
   const step=(title,body,accent=false)=>'<section class="cp-st'+(accent?' is-now':'')+'"><h2 class="cp-lab mono">'+title+'</h2><p>'+esc(body)+'</p></section>';
-  const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg>';
   const link=(href,title,reverse=false)=>'<a class="sv-go" href="'+href+'">'+(reverse?arrow:'')+'<span>'+esc(title)+'</span>'+(reverse?'':arrow)+'</a>';
   const price=en?'From 5,000 ₽ per month':'От 5 000 ₽ в месяц';
   const items=en?[
@@ -76,15 +76,17 @@ function solutionPages(html,lang) {
         </div>
         <div class="cp-story">${step(example,sample)}${step(limits,limit,true)}</div>
         <div class="cp-svc">${link(prefix+'work/'+content.work,proof)}</div>
-        <section class="cp-sec solution-plan">
-          <h2 class="cp-lab">${terms}</h2>
-          <ul class="cp-list">${items.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul>
-          <div class="solution-price"><strong>${price}</strong>${cta.outerHTML}</div>
-        </section>
-        <section class="cp-sec"><h2 class="cp-lab">${more}</h2>
-          <details class="fq"><summary>${esc(q)}<i aria-hidden="true"></i></summary><p>${esc(a)}</p></details>
-        </section>
-        <nav class="cp-svc">${link(prefix+'automations#'+slug,back,true)}${link(prefix+content.service,serviceName)}</nav>
+        <div class="case-end sv-mod glass fr">
+          <section class="cp-sec solution-plan">
+            <h2 class="cp-lab">${terms}</h2>
+            <ul class="cp-list">${items.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul>
+            <div class="solution-price"><strong>${price}</strong>${cta.outerHTML}</div>
+          </section>
+          <section class="cp-sec"><h2 class="cp-lab">${more}</h2>
+            <details class="fq"><summary>${esc(q)}<i aria-hidden="true"></i></summary><p>${esc(a)}</p></details>
+          </section>
+          <nav class="cp-svc">${link(prefix+'automations#'+slug,back,true)}${link(prefix+content.service,serviceName)}</nav>
+        </div>
       </article>`};
   });
 }

@@ -122,12 +122,30 @@ function metadata(document, meta) {
 function page(version, main, meta) {
   const { locale, preview, article, directory } = meta;
   const file = path.join(directory, 'privacy.html');
-  let shell = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  let shell = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/<!-- страница для чтения[^]*?-->/, '');
   if (locale === 'en') shell = buildEn('services', shell, readFileSync(path.join(directory, 'assets/i18n.js'), 'utf8'));
   const { document } = parseHTML(shell);
   const oldMain = document.querySelector('main');
-  oldMain.className = 'wrap blog';
+  oldMain.className = 'wrap blog sec';
+  oldMain.setAttribute('data-sec', 'hero');
   oldMain.innerHTML = main;
+  const root = document.querySelector('#pt-site');
+  root.className = 'pt pt-boot';
+  document.querySelector('[data-top]').insertAdjacentHTML('beforebegin',
+    '<canvas data-pt-smoke aria-hidden="true"></canvas><canvas data-pt-canvas aria-hidden="true"></canvas>');
+  root.insertAdjacentHTML('beforeend', '<div class="lang-beam" data-lang-beam aria-hidden="true"></div>' +
+    '<div class="scan-beam" data-scan-beam aria-hidden="true"></div>');
+  // Only measure the introduction word by word. Reveal the reading column and
+  // dynamic search results as units, including articles restored from history.
+  for (const block of oldMain.querySelectorAll('.blog-trail,.blog-head h1,.blog-head .lead')) block.setAttribute('data-blk', '');
+  for (const block of oldMain.querySelectorAll('.blog-search,.blog-toolbar,.blog-card,.blog-empty,.blog-prose,.blog-toc,.blog-sources,.blog-related-posts,.blog-related,.blog-end')) {
+    block.setAttribute('data-pt-skip', '');
+    block.classList.add('ptx');
+  }
+  const footer = root.querySelector('footer');
+  footer.classList.add('sec');
+  footer.setAttribute('data-sec', 'foot');
+  footer.setAttribute('data-pt-burst', 'pop');
   // linkedom serializes title contents as raw text.
   document.title = escape(meta.title);
   const set = (selector, value) => document.querySelector(selector).setAttribute('content', value);
@@ -156,9 +174,12 @@ function page(version, main, meta) {
     if (meta.alternate) languageLinks(document, locale, meta.canonical.slice(site.length), meta.alternate);
   }
   document.head.insertAdjacentHTML('beforeend', '<link rel="stylesheet" href="/assets/blog.css?v=' + version + '">');
-  const js = readFileSync(path.join(directory, 'assets/blog.js'), 'utf8').replace(/\r\n/g, '\n');
-  const hash = createHash('sha256').update(js).digest('hex').slice(0, 8);
-  document.head.insertAdjacentHTML('beforeend', '<script defer src="/assets/blog.js?v=' + hash + '"></script>');
+  for (const name of ['blog.js', 'engine.js']) {
+    const js = readFileSync(path.join(directory, 'assets', name), 'utf8').replace(/\r\n/g, '\n');
+    const hash = createHash('sha256').update(js).digest('hex').slice(0, 8);
+    document.head.insertAdjacentHTML('beforeend', '<script defer src="/assets/' + name + '?v=' + hash + '"></script>');
+  }
+  document.head.insertAdjacentHTML('beforeend', '<noscript><style>.pt-boot .sec > *,.pt-boot .sec .wrap > *{opacity:1!important;animation:none!important}</style></noscript>');
   if (!article) document.head.insertAdjacentHTML('beforeend', '<noscript><style>.blog-search,.blog-toolbar{display:none!important}</style></noscript>');
   for (const nav of document.querySelectorAll('.nav, .menu-nav, .foot-nav .foot-ln:first-child')) {
     for (const old of nav.querySelectorAll('a[href="/blog/"],a[href="/en/blog/"]')) old.remove();

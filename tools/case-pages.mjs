@@ -79,10 +79,14 @@ export function casePages(catalogHtml, lang) {
     back.className = 'sv-go';
     back.setAttribute('href', prefix + 'cases');
     back.textContent = lang === 'en' ? '← All work' : '← Все работы';
+    const actions = document.createElement('div');
+    actions.className = 'case-end sv-mod glass fr';
+    actions.append(...article.querySelectorAll(':scope > .cp-cta, :scope > .cp-svc'));
     const links = document.createElement('p');
     links.className = 'cp-svc';
     links.append(back);
-    article.append(links);
+    actions.append(links);
+    article.append(actions);
     const title = h1 + (lang === 'en' ? ' — Work' : ' — Работы') + ' | Private Technology House';
     return { slug, path, title, description, h1, body: article.outerHTML };
   });
