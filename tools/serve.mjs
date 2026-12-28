@@ -16,6 +16,9 @@ import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = +process.argv[2] || 8080;
+const preview = process.env.PTH_BLOG_DRAFT
+  ? (await import('./blog-preview.mjs')).previewHandler(process.env.PTH_BLOG_DRAFT, process.env.PTH_BLOG_PREVIEW_PASSWORD)
+  : null;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.xml': 'application/xml; charset=utf-8', '.txt': 'text/plain; charset=utf-8' };
 
 const publicFiles=new Set(['404.html','robots.txt','sitemap.xml','favicon.svg','favicon.ico','apple-touch-icon.png','go/tg-story/index.html']);
@@ -27,6 +30,7 @@ createServer(async (req, res) => {
   // получали ERR_CONNECTION_REFUSED
   let rel = '';
   try { rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html'; } catch { rel = '..'; }
+  if (preview && rel.startsWith('__blog-preview/')) { preview(req, res, rel); return; }
   if (/^(?:en|go\/tg-story|(?:en\/)?blog(?:\/[a-z0-9-]+)?)$/.test(rel) && publicFiles.has(rel+'/index.html')) {
     res.writeHead(301, {Location:'/'+rel+'/'+new URL(req.url,'http://x').search}).end(); return;
   }
@@ -46,4 +50,4 @@ createServer(async (req, res) => {
     if (/\.(html|css|js|svg|xml|txt)$/.test(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { body = gzipSync(body); h['Content-Encoding'] = 'gzip'; }
     res.writeHead(code, h).end(body);
   }
-}).on('clientError', (e, sock) => sock.destroy()).listen(port, () => console.log(`http://localhost:${port}`));
+}).on('clientError', (e, sock) => sock.destroy()).listen(port, preview ? '127.0.0.1' : undefined, () => console.log(`http://localhost:${port}`));

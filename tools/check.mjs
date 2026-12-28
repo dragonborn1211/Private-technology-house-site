@@ -75,8 +75,9 @@ const fail = (msg) => { failed++; console.log('  ✗ ' + msg); };
 
 // 1. Запрещённые слова (юридическое требование, см. CLAUDE.md) — во всех файлах, которые уходят на сайт.
 //    Сам список не хранится в публичном репозитории: tools/forbidden.local.txt, по слову на строку, # — комментарий.
+const { blogPages, blogEntries, articleLinks } = await import('./blog.mjs');
 const { routes } = await import('./routes.mjs');
-const registry = routes();
+const registry = routes(blogEntries());
 const blogInMenu = registry.some(r=>r.url==='/blog/');
 const siteFiles = [...new Set([...registry.map(r=>r.file), ...readdirSync(root).filter(f=>/\.html$/.test(f)), 'sitemap.xml','robots.txt',
   ...readdirSync(path.join(root, 'assets'), {recursive:true}).map(f=>'assets/'+f.replaceAll(path.sep,'/')).filter(f=>/\.(html|css|js|svg|json|txt)$/i.test(f))])];
@@ -90,9 +91,23 @@ else {
   else console.log(`  ✓ запрещённых слов нет (${words.length} в списке; ${siteFiles.join(', ')})`);
 }
 
-// No publication permission is implicit in this branch.
-if (blogInMenu || ['blog','en/blog','tools/blog-approved'].some(folder => existsSync(path.join(root,folder)))) {
-  fail('Обнаружена публикация вне согласованного состава ветки');
+// Generated public blog pages must match the signed ledger and current templates.
+{
+  const {versions} = await import('./bump.mjs');
+  const expected = blogPages(versions()['blog.css']);
+  const actual = ['blog','en/blog'].flatMap(dir=>existsSync(path.join(root,dir)) ?
+    readdirSync(path.join(root,dir),{recursive:true,withFileTypes:true}).filter(f=>!f.isDirectory())
+      .map(f=>path.relative(root,path.join(f.parentPath,f.name)).replaceAll(path.sep,'/')):[]);
+  if (actual.length !== expected.size || actual.some(file =>
+    !expected.has(file) || readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n') !== expected.get(file))) {
+    fail('Страницы блога не совпадают с подписанным реестром — node tools/bump.mjs');
+  }
+  const sitemapText = readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+  const routes = [...sitemapText.matchAll(/<loc>https:\/\/privatechouse\.ru\/((?:en\/)?blog\/[^<]*)<\/loc>/g)]
+    .map(match => match[1] + 'index.html');
+  if (new Set(routes).size !== routes.length || routes.length !== expected.size || routes.some(route => !expected.has(route))) {
+    fail('sitemap.xml: адреса блога не совпадают с подписанным реестром');
+  }
 }
 
 // 1а. Версии стилей и скриптов в адресах (TASK-qa.md, 4.3; tools/bump.mjs): у каждого assets/*.css|js во всех HTML —
@@ -2250,7 +2265,7 @@ console.log('\nанглийские страницы для поиска (TASK-s
   const bad = [];
   const { buildAll, PAGES, SITE, ruPath, enPath } = await import('./build-en.mjs');
   const lf = (x) => x.replace(/\r\n/g, '\n');
-  for (const [f, html] of Object.entries(buildAll())) {
+  for (const [f, html] of Object.entries(buildAll(articleLinks()))) {
     let cur = ''; try { cur = readFileSync(path.join(root, f), 'utf8'); } catch {}
     if (lf(cur) !== lf(html)) bad.push(f.replace(/\\/g, '/') + ' устарел или нет — node tools/bump.mjs');
   }

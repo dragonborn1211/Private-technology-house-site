@@ -1,3 +1,4 @@
+import MarkdownIt from 'markdown-it';
 import { createHash, createPublicKey, verify } from 'node:crypto';
 
 export const site = 'https://privatechouse.ru';
@@ -82,4 +83,36 @@ export function verifyPackage(packet, publicPem) {
     throw new Error('Invalid publication approval');
   }
   return article;
+}
+
+const md = new MarkdownIt({ html: false, linkify: false, maxNesting: 16 });
+md.renderer.rules.image = (tokens, index) => md.utils.escapeHtml(tokens[index].content);
+md.validateLink = cleanURL;
+md.renderer.rules.table_open = (tokens, index, options, env) =>
+  '<div class="blog-table" role="region" aria-label="' + env.label + ' ' + (++env.table) + '" tabindex="0"><table>\n';
+md.renderer.rules.table_close = () => '</table></div>\n';
+
+export const escape = md.utils.escapeHtml;
+export function renderMarkdown(body, locale = 'ru') {
+  const tokens = md.parse(body, {});
+  const toc = [];
+  let section = 0;
+  let subsection = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type !== 'heading_open') continue;
+    if (token.level !== 0 || !['h2', 'h3'].includes(token.tag) ||
+        (token.tag === 'h3' && !section)) throw new Error('Use top-level H2 and subordinate H3 in Markdown');
+    const id = token.tag === 'h2' ? 'section-' + (++section) : 'section-' + section + '-' + (++subsection);
+    if (token.tag === 'h2') {
+      subsection = 0;
+      toc.push({ id, title: tokens[i + 1].children.map(child => child.content).join('') });
+    }
+    token.attrSet('id', id);
+  }
+  for (const token of tokens) for (const child of token.children || []) {
+    if (child.type === 'link_open' && !cleanURL(child.attrGet('href'))) throw new Error('Invalid article link');
+  }
+  const words = body.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+  return { html: md.renderer.render(tokens, md.options, { table: 0, label: locale === 'en' ? 'Table' : 'Таблица' }), toc, minutes: Math.max(1, Math.ceil(words / 180)) };
 }

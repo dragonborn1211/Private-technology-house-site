@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { SITE, routes } from './routes.mjs';
+import { blogEntries } from './blog.mjs';
 import { versions } from './bump.mjs';
 import { changedUrls } from './indexnow.mjs';
 import { faqData } from './detail-pages.mjs';
@@ -10,7 +11,7 @@ import assert from 'node:assert/strict';
 
 const base = process.argv[2]||'http://127.0.0.1:8155';
 if(!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(base))throw Error('Use loopback');
-const registry=routes(), xml=readFileSync('sitemap.xml','utf8'), hashes=versions();
+const registry=routes(blogEntries()), xml=readFileSync('sitemap.xml','utf8'), hashes=versions();
 const errors=[], report=[], refs=new Map(), pages=new Map(),graph=new Map(), assets=new Set();
 const check=(condition,msg)=>{if(!condition)errors.push(msg)};
 const text=e=>e?.textContent.replace(/\s+/g,' ').trim();

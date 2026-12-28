@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildAll, PAGES, SITE, ruPath, enPath } from './build-en.mjs';
 
+import { articleLinks, blogEntries, buildBlog } from './blog.mjs';
 import {routes} from './routes.mjs';
 import {prepare} from './search-meta.mjs';
 import {buildDetails} from './detail-pages.mjs';
@@ -42,7 +43,7 @@ function lastmod(file) {
   return git('log', '-1', '--format=%cs', '--', file) || today;
 }
 export function sitemap(mod = lastmod, blogDirectory = root) {
-  const list = routes([],blogDirectory).map(({url,file,locale,alternate,lastmod})=>{
+  const list = routes(blogEntries(blogDirectory),blogDirectory).map(({url,file,locale,alternate,lastmod})=>{
     const ru=locale==='ru'?url:alternate, en=locale==='en'?url:alternate;
     const links=alternate ? ['ru','en','x-default'].map(lang=>'    <xhtml:link rel="alternate" hreflang="'+lang+'" href="'+SITE+(lang==='en'?en:ru)+'"/>\n').join(''):'';
     return '  <url>\n    <loc>'+SITE+url+'</loc>\n    <lastmod>'+(lastmod||mod(file))+'</lastmod>\n'+links+'  </url>';
@@ -72,23 +73,25 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!changed) break;
     v = versions();
   }
+  const articles=articleLinks();
   let n = 0;
   for (const f of readdirSync(root)) {
     if (!f.endsWith('.html')) continue;
     const p = path.join(root, f), s = readFileSync(p, 'utf8');
-    const page=f.startsWith('yandex')?s:prepare(s.replace(/\r\n/g,'\n'),ruPath(f.slice(0,-5)));
+    const page=f.startsWith('yandex')?s:prepare(s.replace(/\r\n/g,'\n'),ruPath(f.slice(0,-5)),articles);
     const t = page.replace(REF, (m, a, dir, file) => (v[file] ? `${a}${dir}${file}?v=${v[file]}"` : m));
     if (t !== s) { writeFileSync(p, t); n++; }
   }
   // английские страницы — из свежих русских
   mkdirSync(path.join(root, 'en'), { recursive: true });
   let en = 0;
-  for (const [f, html] of Object.entries(buildAll())) {
+  for (const [f, html] of Object.entries(buildAll(articles))) {
     const p = path.join(root, f);
     let old = ''; try { old = readFileSync(p, 'utf8'); } catch {}
     if (old !== html) { writeFileSync(p, html); en++; }
   }
-  buildDetails(v);
+  buildDetails(v,articles);
+  buildBlog(v['blog.css']);
   const sm = sitemap(), smOld = readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
   if (sm !== smOld) writeFileSync(path.join(root, 'sitemap.xml'), sm);
   console.log(`версии: ${Object.entries(v).map(([f, h]) => `${f} ${h}`).join(', ')}; страниц обновлено: ${n}${inner ? `, ссылок в assets: ${inner}` : ''}; английских: ${en}${sm !== smOld ? '; sitemap.xml обновлён' : ''}`);

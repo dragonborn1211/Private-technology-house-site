@@ -1,10 +1,20 @@
 import { parseHTML } from 'linkedom';
 import { SITE } from './routes.mjs';
-import { faqData, dataTag, serviceData } from './detail-pages.mjs';
+import { faqData, dataTag, reading, serviceData } from './detail-pages.mjs';
 
-// Keep page markup intact, derive metadata from the visible content.
-export function prepare(html, url) {
+// Preserve hand-written page markup. Only replace metadata and the two publication slots.
+export function prepare(html, url, articles) {
   const en=url.startsWith('/en/');
+  const locale=en?'en':'ru', blog=en?'/en/blog/':'/blog/';
+  const active=articles.some(a=>a.locale===locale);
+  // Only own the link immediately after Process, including its leading line break.
+  // Process itself has aria-current="page". Keep all surrounding whitespace unchanged on rebuilds.
+  const menu=/(<a href="(?:\/(?:en\/)?)?process"[^>]*>(?:Как работаем|How we work)<\/a>)(?:\s*<a href="\/(?:en\/)?blog\/"[^>]*>(?:Статьи|Articles)<\/a>)*/g;
+  html=html.replace(menu,(_,m)=>active?m+'\n<a href="'+blog+'"'+(m.includes('data-menu-link')?' data-menu-link':'')+'>'+(en?'Articles':'Статьи')+'</a>':m)
+    .replace(/<!--reading-->[\s\S]*?<!--\/reading-->/g,'')
+    .replace(/<div class="wrap reading">[\s\S]*?<\/div>/g,'');
+  const more=reading(articles,url);
+  if(more) html=html.replace('<section data-sec="contact"', ()=>'<!--reading-->'+more+'<!--/reading--><section data-sec="contact"');
   if(url==='/404')return html;
   const {document:d}=parseHTML(html);
   const address=SITE+url, byType=new Map();

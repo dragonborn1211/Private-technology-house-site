@@ -25,6 +25,12 @@ export function faqData(d,url) {
 export function dataTag(node) {
   return '<script type="application/ld+json">'+json({'@context':'https://schema.org',...node})+'</script>';
 }
+export function reading(articles,url) {
+  const related=articles.filter(a=>a.related.includes(url));
+  if(!related.length) return '';
+  return '<div class="wrap reading"><h2 class="obj-h">'+(url.startsWith('/en/')?'Further reading':'Статьи по теме')+'</h2>'+
+    related.map(a=>'<a class="sv-go" href="'+esc(a.url)+'">'+esc(a.title)+' →</a>').join('')+'</div>';
+}
 function solutionPages(html,lang) {
   const {document:d}=parseHTML(html);
   const en=lang==='en', prefix=en?'/en/':'/';
@@ -53,7 +59,7 @@ function solutionPages(html,lang) {
       '<a class="sv-go" href="'+prefix+content.service+'">'+serviceName+' →</a></p></article>'};
   });
 }
-function render(item,en,template,versions) {
+function render(item,en,template,versions,articles) {
   const {document:d}=parseHTML(template);
   const work=!item.service, prefix=en?'/en/':'/', parent=prefix+(work?'cases':'automations');
   const label=work?(en?'Work':'Работы'):(en?'Ready-made solutions':'Готовые решения');
@@ -64,6 +70,7 @@ function render(item,en,template,versions) {
   for(const tag of d.querySelectorAll('link[hreflang]'))tag.setAttribute('href',SITE+(tag.hreflang==='en'||tag.getAttribute('hreflang')==='en'?alt:ru));
   for(const el of d.querySelectorAll('script[type="application/ld+json"],script[src*="faq.js"],[data-faq],#pt-site > [data-sec]:not([data-sec=hero]):not([data-sec=contact]):not([data-sec=foot])'))el.remove();
   d.querySelector('.search-links')?.parentElement.remove();
+  d.querySelector('.reading')?.remove();
   for(const a of d.querySelectorAll('[data-lang]'))a.setAttribute('href',a.dataset.lang==='en'?alt:ru);
   for(const a of d.querySelectorAll('a[aria-current="page"]'))a.removeAttribute('aria-current');
   for(const a of d.querySelectorAll('.nav a,.menu-nav a'))if(new URL(a.getAttribute('href'),SITE+prefix).pathname===parent)a.setAttribute('aria-current','page');
@@ -73,6 +80,7 @@ function render(item,en,template,versions) {
   banner.outerHTML='<main class="detail-body" id="main" tabindex="-1">'+
     '<nav class="blk mono crumbs" data-blk aria-label="'+(en?'Breadcrumbs':'Навигационная цепочка')+'"><a href="'+prefix+'">'+home+'</a><i aria-hidden="true">/</i><a href="'+parent+'">'+label+'</a><i aria-hidden="true">/</i><span aria-current="page">'+current+'</span></nav>'+
     '<h1 class="blk sv-h1" data-blk>'+esc(item.h1)+'</h1><div class="blk" data-blk>'+item.body+'</div></main>';
+  hero.insertAdjacentHTML('afterend',reading(articles,item.path));
   for(const a of d.querySelectorAll('a[href],link[href],script[src],img[src]')){
     const key=a.hasAttribute('href')?'href':'src',v=a.getAttribute(key);
     if(v&&!/^(?:#|\/|[a-z]+:)/i.test(v))a.setAttribute(key,new URL(v,SITE+prefix).href.slice(SITE.length));
@@ -82,11 +90,11 @@ function render(item,en,template,versions) {
   d.head.insertAdjacentHTML('beforeend',ld.filter(Boolean).map(dataTag).join('\n')+(work?'<link rel="stylesheet" href="/assets/case-page.css?v='+versions['case-page.css']+'"><noscript><style>.case-document .cp-win{display:none!important}</style></noscript>':''));
   return '<!doctype html>\n'+d.documentElement.outerHTML+'\n';
 }
-export function buildDetails(versions) {
+export function buildDetails(versions,articles) {
   for(const lang of ['ru','en']){
     const en=lang==='en',dir=en?'en/':'',template=read(dir+'sites.html');
     const pages=[...casePages(read(dir+'cases.html'),lang),...solutionPages(read(dir+'automations.html'),lang)];
-    const files=new Map(pages.map(p=>[fileOf(p.path),render(p,en,template,versions)]));
+    const files=new Map(pages.map(p=>[fileOf(p.path),render(p,en,template,versions,articles)]));
     for(const sub of ['work','solutions']){
       const folder=path.join(root,dir,sub);
       mkdirSync(folder,{recursive:true});
