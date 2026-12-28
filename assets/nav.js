@@ -189,10 +189,11 @@
   // CSS прячет строки с третьей (только до 760 px); кнопка раскрывает и сворачивает список, высота меняется за 300 мс
   var rmq = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
   Array.prototype.forEach.call(root.querySelectorAll('.sv-more'), function (b) {
-    var ul = document.getElementById(b.getAttribute('aria-controls')), anim = null;
+    var ul = document.getElementById(b.getAttribute('aria-controls')), anim = null, finishTimer;
     if (!ul) return;
     b.addEventListener('click', function () {
       var open = b.getAttribute('aria-expanded') !== 'true', h0 = ul.getBoundingClientRect().height;
+      clearTimeout(finishTimer);
       if (anim) { anim.cancel(); anim = null; }
       b.setAttribute('aria-expanded', open ? 'true' : 'false');
       ul.classList.toggle('is-open', open);
@@ -201,7 +202,18 @@
       // сворачивание: строки прячутся, когда высота доехала
       if (!open) ul.classList.add('is-open');
       anim = ul.animate([{ height: h0 + 'px', overflow: 'hidden' }, { height: h1 + 'px', overflow: 'hidden' }], { duration: 300, easing: 'cubic-bezier(.2,.7,.2,1)' });
-      anim.onfinish = function () { anim = null; if (!open) ul.classList.remove('is-open'); };
+      // WebKit can deliver finish late while the particle canvas is busy. Keep the final
+      // list state in sync with aria-expanded, including a quick second tap.
+      var current = anim;
+      function finish() {
+        if (anim !== current) return;
+        clearTimeout(finishTimer);
+        anim = null;
+        current.cancel();
+        if (!open) ul.classList.remove('is-open');
+      }
+      current.onfinish = finish;
+      finishTimer = setTimeout(finish, 340);
     });
   });
 
