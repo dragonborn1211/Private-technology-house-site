@@ -214,6 +214,12 @@
   window.addEventListener('pt:calculator', function (e) {
     var d = e.detail;
     if (!allowed || !YM_ID || !d || d.mode !== calcMode()) return;
+    // Задачу могли выбрать до расчёта. Отмечаем первый ввод минут отдельно от цели calc_use.
+    if (d.action === 'use' && d.mode === 'servers' && d.serverTime === true && !calcSeen.serverTime &&
+        calcContext('servers', 'calculator', true).task === 'backup') {
+      calcSeen.serverTime = true;
+      measure('params', { calc_server_time: 'edited' });
+    }
     if (/^(mode|use|copy)$/.test(d.action)) { calcEvent(d.action, d.mode); return; }
     // Только явный выбор из списка, без ввода пользователя и без повторных достижений calc_use.
     var choice = calcChoices[d.mode];

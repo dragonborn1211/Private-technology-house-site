@@ -79,6 +79,16 @@ try{
   c(new Set(ld.map(o=>o['@type'])).size===ld.length,'duplicate schema');
   const faq=faqData(d,canonical),schema=type=>ld.find(o=>o['@type']===type);
   c(JSON.stringify(faq?.mainEntity)===JSON.stringify(schema('FAQPage')?.mainEntity),'FAQ mismatch');
+  if(/^\/(en\/)?servers$/.test(url)){
+    c(text(one('[data-faq] .cp-count')).endsWith('· '+faq?.mainEntity.length),'server FAQ count');
+    const entry=one('a[data-calc-entry="servers"]');
+    c(entry && new URL(entry.href,canonical).href===SITE+(locale==='en'?'/en':'')+'/calculator?mode=servers','server estimate link');
+  }
+  if(/^\/(en\/)?calculator$/.test(url)){
+    const app=schema('WebApplication');
+    c(app?.url===canonical && app['@id']===canonical+'#app' && app.description===desc && app.publisher?.['@id']===SITE+'/#org','estimate metadata');
+    c(faq?.mainEntity.some(q=>/30 (минут|minutes)/.test(q.acceptedAnswer.text) && /2 (часа|hours)/.test(q.acceptedAnswer.text)),'server example without JS');
+  }
   for(const item of ld){
     c(item['@context']==='https://schema.org','schema context');
     if(item.inLanguage)c(item.inLanguage.startsWith(locale),'schema language');

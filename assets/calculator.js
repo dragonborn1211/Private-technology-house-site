@@ -34,7 +34,8 @@
   };
   const labelOf = pair => t(pair[0],pair[1]);
   const fields = {
-    hours: ['Сколько часов в неделю уходит на эти задачи?','Hours a week on these tasks',2,0,40,.5],
+    hours: ['Сколько часов в неделю уходит на эти задачи?','Hours spent on these tasks per week',2,0,40,.5],
+    checkMinutes: ['Сколько минут в неделю уходит на проверку сервера и резервное копирование вручную?','How many minutes a week do you spend checking the server and running backups?',30,0,600,1],
     calls: ['Звонков для разбора в день','Calls to review per day',5,0,200,1],
     listen: ['Минут на разбор одного звонка','Minutes to review a call',10,0,120,1],
     review: ['Минут на проверку отчёта ИИ','Minutes to check the AI report',3,0,120,1],
@@ -64,7 +65,7 @@
   }
 
   function defaults(key) {
-    if(key==='servers')return {task:'backup'};
+    if(key==='servers')return {task:'backup',checkMinutes:fields.checkMinutes[2]};
     if(key==='support')return {owner:'self',hours:2,saved:{}};
     const values=[...scenarios[key].slice(3).flat(),'rate'];
     return Object.fromEntries(values.map(k=>[k,fields[k][2]]));
@@ -108,7 +109,7 @@
       const changed = model[mode][key] !== n;
       model[mode][key] = n;
       paint();
-      if (render() && changed) emit('use');
+      if (render() && changed) emit('use',key==='checkMinutes' ? {serverTime:true} : undefined);
     }
     input.addEventListener('input',edit);
     slider.addEventListener('input',edit);
@@ -147,7 +148,7 @@
         v[group]=id;
         for (const b of list.children)b.setAttribute('aria-pressed',String(b===btn));
         $('#calc-status').textContent='';
-        if(!server) updateOwner();
+        updateDetail();
         render();
         emit(group,{[group]:id});
         emit('use');
@@ -156,16 +157,12 @@
     }
     const detail=el('div','team-detail');
     $('#calc-fields').replaceChildren(list,detail);
-    function updateOwner(){
-      const hours=owners[v.owner][2];
-      if(hours){
-        const h=field('hours');
-        h.querySelector('label').textContent=t('Сколько часов в неделю уходит на эти задачи?','Hours spent on these tasks per week');
-        detail.replaceChildren(h);
-      }else detail.replaceChildren();
+    function updateDetail(){
+      const key=server ? (v.task==='backup' && 'checkMinutes') : (owners[v.owner][2] && 'hours');
+      detail.replaceChildren(...(key ? [field(key)] : []));
       $('#calc-privacy').textContent='';
     }
-    if(!server)updateOwner();
+    updateDetail();
   }
   // Paint only the visible figure. The real text stays current for copying and screen readers.
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -343,16 +340,15 @@
     link.searchParams.set('text',t('Здравствуйте! ','Hello! ')+message);
     contact.href = link.href;
   }
-  // Server work is scoped per task. No billing or time assumptions.
+  // Only recurring manual checks have a time baseline. Server setup is a one-off task.
   const tasks = {
     backup: [
       'Резервные копии и мониторинг','Backups and monitoring',
-      'Узнавайте о сбоях без ручных проверок','Get alerts without manual checks',
-      'Настроим копирование по расписанию и оповещения о сбоях. Согласуем, что сохранять и кто будет получать уведомления.',
-      'We’ll schedule backups and set up alerts. Together we’ll decide what to back up and who should receive notifications.',
-      'Проверим, что из копии можно восстановить данные, а тестовое оповещение приходит.',
-      'We’ll verify that the data can be restored and the test alert is delivered.',
-      'M17 44a12 12 0 0 1-3-23A18 18 0 0 1 49 24a11 11 0 0 1-1 21M22 35l10-10 10 10M32 25v29'
+      'Меньше ручных проверок','Fewer manual checks',
+      'Настроим резервное копирование по расписанию и оповещения о сбоях. Сотрудник сможет сосредоточиться на своих задачах. Если сервер перестанет отвечать, ему придёт уведомление.',
+      'We’ll schedule backups and set up alerts if the server stops responding. Your team can focus on other work instead of checking the server throughout the day.',
+      'Разбор сбоев и проверка восстановления всё равно требуют времени. Если нужен постоянный контроль, обсудим его отдельно.',
+      'Investigating incidents and testing restores still take time. We can discuss ongoing monitoring separately.'
     ],
     recovery: [
       'Сайт или сервис не открывается','Site or service is down',
@@ -384,23 +380,39 @@
   };
   function renderServers(v,rows) {
     const task=tasks[v.task];
-    const title=t(task[2],task[3]), description=t(task[4],task[5]), check=t(task[6],task[7]);
-    stopMotion();
-    total.replaceChildren();
-    $('#calc-unit').textContent='';
-    $('.calc-amount').hidden=true;
-    $('#calc-unit').hidden=true;
-    $('#team-icon').hidden=false;
-    $('#team-icon path').setAttribute('d',task[8]);
-    $('#calc-caption').textContent=t('Разовая задача','One-off task');
+    const timed=v.task==='backup', label=labelOf(task), lines=[label];
+    const noChecks=timed && v.checkMinutes===0;
+    const title=noChecks ? t('Что стоит проверить','What to check') : t(task[2],task[3]);
+    const description=noChecks
+      ? t('Уточните, когда в последний раз удалось восстановить данные из копии и кто получит уведомление, если сервер перестанет отвечать.',
+          'Check when you last restored data from a backup and who will get an alert if the server stops responding.')
+      : t(task[4],task[5]);
+    const check=t(task[6],task[7]);
+    $('.calc-amount').hidden=!timed;
+    $('#calc-unit').hidden=!timed;
+    $('#team-icon').hidden=timed;
+    if(timed){
+      const amount=duration(v.checkMinutes*4), unit=t('за 4 недели','in 4 weeks');
+      const weekly=num(v.checkMinutes)+t(' мин в неделю',' min per week');
+      $('#calc-caption').textContent=t('Время на ручные проверки','Time spent on manual checks');
+      dial(amount,unit,null,'');
+      preview.replaceChildren(t('Вручную · ','Manual · '),compact,' '+unit);
+      $('#calc-privacy').textContent=t('Пример · ','Example · ')+weekly+' × 4 = '+amount;
+      lines.push(weekly);
+    }else{
+      stopMotion();
+      total.replaceChildren();
+      $('#calc-unit').textContent='';
+      $('#team-icon path').setAttribute('d',task[8]);
+      $('#calc-caption').textContent=t('Разовая задача','One-off task');
+      $('#calc-privacy').textContent=t('Стоимость согласуем до начала работ. Пароли в сообщение не добавляйте.','We’ll agree the price before work starts. Keep passwords out of your message.');
+      preview.textContent=title;
+    }
     $('#calc-overview').textContent=title;
     $('#calc-care').replaceChildren(el('p','',description));
-    $('#calc-privacy').textContent=t('Стоимость согласуем до начала работ. Пароли в сообщение не добавляйте.','We’ll agree the price before work starts. Keep passwords out of your message.');
-    preview.textContent=title;
-    const label=labelOf(task);
     setDraft(t('Хочу обсудить работы по серверу. ','I’d like to discuss a server task. ')+label+'. '+t('С чего начать и сколько это стоит?','How do we get started and what would it cost?'));
     rows.push(description);
-    return {lines:[label],note:check};
+    return {lines,note:check};
   }
   function renderCare(v, rows) {
     const kind = v.owner;
@@ -471,12 +483,12 @@
     metrics.replaceChildren();
     summary = '';
     const invalid=!!app.querySelector('input:invalid');
-    if(mode==='support'){
+    if(!isWork(mode)){
       $('#calc-overview').hidden=invalid;
       $('#calc-care').hidden=invalid;
     }
     if (invalid) {
-      if(mode==='support')$('#calc-privacy').textContent='';
+      if(!isWork(mode))$('#calc-privacy').textContent='';
       dial('—',t('Проверьте ввод','Check input'),0,'');
       const bad = app.querySelector('input:invalid');
       $('#calc-note').textContent = t('Допустимые значения от ','Allowed range from ')+bad.min+t(' до ',' to ')+bad.max+t(', шаг ',', step ')+num(+bad.step);

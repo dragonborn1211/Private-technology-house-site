@@ -2380,7 +2380,7 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     "bitrix24.html": ["Интеграция сайта с Битрикс24 и Telegram | PTH","Свяжем формы сайта с CRM. Согласуем поля заявки, ответственного и правила для повторных обращений. Проверим карточку в Битрикс24 и уведомление в Telegram."],
     "ai.html": ["Внедрение ИИ для бизнеса — помощники и анализ звонков | PTH","Настроим ИИ-помощника по документам компании или разбор звонков отдела продаж. Покажем, как проверить ответы по источнику и когда нужен человек."],
     "apps.html": ["Разработка мобильных приложений для Android и iOS | PTH","Мобильное приложение для бизнеса от 150 000 ₽ за одну платформу. Сравните Android, iOS и Telegram Mini App для каталога, записи и заказов с передачей в CRM."],
-    "servers.html": ["Настройка VPS и установка n8n на сервер | PTH","Настроим сервер для сайта или автоматизации, установим Docker, n8n или LibreChat по задаче. Разовые работы от 5 000 ₽. Покажем, как проверить восстановление."],
+    "servers.html": ["Настройка VPS, n8n и резервного копирования | PTH","Настроим VPS, резервное копирование и мониторинг сервера. Проверим восстановление. Разовые работы от 5 000 ₽, n8n или LibreChat под ключ от 15 000 ₽."],
     "care.html": ["Техническая поддержка сайта от 10 000 ₽ в месяц | PTH","Сопровождение сайта на хостинге PTH. Обновляем материалы, следим за доступностью и делаем резервные копии. Посмотрите пример отчёта и границы подписки."]
   };
   for (const [f, [t, d]] of Object.entries(TD)) {
@@ -2388,7 +2388,7 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     const ot = one((h.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || ''), od = one((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
     if (tt !== t || !dd.startsWith(d) || ot !== tt || od !== dd) bad.push(`${f}: title / description`);
   }
-  const SV = { sites: ['Сайты-презентации', 59000, 9], bitrix24: ['Интеграции', 5000, 8], ai: ['AI-ассистенты', 5000, 8], apps: ['Приложения', 150000, 7], servers: ['Серверы', 5000, 7], care: ['Сопровождение сайта', 10000, 8] };
+  const SV = { sites: ['Сайты-презентации', 59000, 9], bitrix24: ['Интеграции', 5000, 8], ai: ['AI-ассистенты', 5000, 8], apps: ['Приложения', 150000, 7], servers: ['Серверы', 5000, 8], care: ['Сопровождение сайта', 10000, 8] };
   const panelQ = new Set([...src['services.html'].matchAll(/<summary>([\s\S]*?)<i/g)].map((m) => one(m[1]))), seen = new Set();
   for (const [n, [crumb, min, nq]] of Object.entries(SV)) {
     const h = src[n + '.html'], lds = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
@@ -2461,7 +2461,7 @@ console.log('\nпанель услуг в меню');
     await page.mouse.move(5, 650); await page.waitForTimeout(80); const h3 = await st(pid); await page.waitForTimeout(250); const h4 = await st(pid);
     if (h0.open || !h1.open || !h2.open || !h3.open || h4.open) bad.push(`${hdr}: наведение ${[h0, h1, h2, h3, h4].map((x) => +x.open).join('')}`);
     await page.click(hdr + ' .nav-ch'); await page.waitForTimeout(80); const c1 = await st(pid);
-    await page.mouse.click(700, 850); await page.waitForTimeout(80); const c2 = await st(pid);
+    await page.mouse.click(5, 650); await page.waitForTimeout(80); const c2 = await st(pid); // В поле страницы, вне ссылок на кейсы.
     if (!c1.open || c1.exp !== 'true' || c2.open) bad.push(`${hdr}: шеврон / клик мимо ${+c1.open}${+c2.open}`);
     await page.focus(hdr + ' .nav-ch'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); const k1 = await st(pid);
     await page.keyboard.press('Escape'); await page.waitForTimeout(80); const k2 = await st(pid);

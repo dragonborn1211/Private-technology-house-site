@@ -35,6 +35,12 @@ export function prepare(html, url, articles) {
       if(o.hasOfferCatalog)o.hasOfferCatalog.itemListElement=['sites','apps','servers','automation','bitrix24','ai','care'].map(id=>({'@type':'Service','@id':SITE+(en?'/en/':'/')+id+'#service'}));
     }
     if(type==='BreadcrumbList')o['@id']=address+'#breadcrumbs';
+    if(type==='WebApplication'){
+      o['@id']=address+'#app';
+      o.url=address;
+      o.description=d.querySelector('meta[name=description]').content;
+      o.publisher={'@id':SITE+'/#org'};
+    }
     if(type==='Service'){o['@id']=address+'#service';o.url=address;o.description=d.querySelector('meta[name=description]').content;}
     byType.set(type,o);
   }

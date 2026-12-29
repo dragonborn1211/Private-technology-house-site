@@ -86,6 +86,7 @@ for (const type of [chromium,webkit]) {
     await press('support');
     await owner('contractor').click();
     await press('servers');
+    await set('checkMinutes',25);
     await task('recovery').click();
     assert.deepEqual(await page.evaluate(()=>window.calls),[]);
     assert.deepEqual(external,[]);
@@ -246,6 +247,34 @@ for (const type of [chromium,webkit]) {
     assert.equal(await text('#calc-total'),'8ч');
     await press('servers');
     assert.ok(await selected(task('backup')));
+    const minutes=page.locator('#calc-checkMinutes');
+    const backupDraft=await draft();
+    assert.equal(await minutes.inputValue(),'30');
+    assert.equal(await text('#calc-total'),'2ч');
+    assert.equal(await text('#calc-unit'),'за4недели');
+    assert.equal(await hits('calc_use'),4);
+    assert.deepEqual(await params('calc_server_time'),[]);
+    await set('checkMinutes',601);
+    assert.deepEqual(await params('calc_server_time'),[]);
+    await set('checkMinutes',597);
+    assert.deepEqual(await params('calc_server_time'),['edited']);
+    assert.equal(await text('#calc-total'),'39ч48мин');
+    assert.equal(await draft(),backupDraft);
+    await set('checkMinutes',0);
+    assert.equal(await text('#calc-total'),'0ч');
+    assert.equal(await text('#calc-overview'),'Чтостоитпроверить');
+    await set('checkMinutes',600);
+    assert.equal(await text('#calc-total'),'40ч');
+    await set('checkMinutes',601);
+    assert.equal(await text('#calc-total'),'—');
+    await minutes.blur();
+    assert.equal(await minutes.inputValue(),'600');
+    await set('checkMinutes',24);
+    await page.locator('#calc-fields .calc-range').press('ArrowRight');
+    assert.equal(await minutes.inputValue(),'25');
+    assert.equal(await text('#calc-total'),'1ч40мин');
+    assert.equal(await hits('calc_use'),5);
+    assert.deepEqual(await params('calc_task'),[]);
     const tasks=['recovery','move','setup','backup'];
     const serverDrafts=new Set();
     for(const [index,key] of tasks.entries()){
@@ -253,15 +282,26 @@ for (const type of [chromium,webkit]) {
       await task(key).click();
       assert.ok(await selected(task(key)));
       assert.equal(await page.locator('button[data-task][aria-pressed=true]').count(),1);
-      assert.equal(await page.locator('.calc-grid input:is([type=number],[type=range]):visible').count(),0);
+      const timed=key==='backup';
+      assert.equal(await page.locator('.calc-grid input:is([type=number],[type=range]):visible').count(),timed?2:0);
+      assert.equal(await text('#calc-total'),timed?'1ч40мин':'');
+      assert.equal(await text('#calc-unit'),timed?'за4недели':'');
+      assert.equal(await page.locator('#team-icon').isVisible(),!timed);
       assert.deepEqual(await params('calc_task'),tasks.slice(0,index+1));
       serverDrafts.add(await draft());
     }
     assert.equal(serverDrafts.size,4);
-    assert.ok((await copyEstimate()).length>40);
+    assert.equal(await minutes.inputValue(),'25');
+    assert.equal(await draft(),backupDraft);
+    const serverCopy=await copyEstimate();
+    assert.ok(serverCopy.length>40);
+    assert.match(clean(serverCopy),/1ч40минза4недели/);
     assert.equal((await context('calc_copy')).task,'backup');
     await page.locator('.calc-reset').click();
+    assert.deepEqual(await params('calc_server_time'),['edited']);
     assert.ok(await selected(task('backup')));
+    assert.equal(await minutes.inputValue(),'30');
+    assert.equal(await text('#calc-total'),'2ч');
     await press('automation');
     await checkWork('30ч');
     const copied=await copyEstimate();
@@ -276,7 +316,7 @@ for (const type of [chromium,webkit]) {
     assert.deepEqual(used.map(ctx=>ctx.mode),['automation','integration','ai','support','servers']);
     used.forEach(ctx=>checkContext(ctx,ctx.mode));
     assert.equal(used[3].owner,'self');
-    assert.equal(used[4].task,'recovery');
+    assert.equal(used[4].task,'backup');
     assert.deepEqual(await params('calc_task'),tasks);
     assert.deepEqual(await params('calc_owner'),owners);
     await page.locator('[data-calc-contact]').click();
@@ -296,7 +336,7 @@ for (const type of [chromium,webkit]) {
       raw:JSON.stringify([window.calls,window.dataLayer.filter(a=>a[0]==='event')])
     }));
     assert.deepEqual(payloads.ym,payloads.ga);
-    assert.doesNotMatch(payloads.raw,/48000|9000|160 ч|23 ч 28 мин|Здравствуйте|dragonborne0|t\.me\//);
+    assert.doesNotMatch(payloads.raw,/48000|9000|160 ч|23 ч 28 мин|checkMinutes|\b597\b|39 ч 48 мин|Здравствуйте|dragonborne0|t\.me\//);
     await page.locator('.hero-hdr [data-lang=en]').click();
     await page.waitForFunction(()=>document.documentElement.lang==='en');
     await checkWork('30h');
@@ -328,6 +368,21 @@ for (const type of [chromium,webkit]) {
     }
     await press('servers');
     assert.match(await page.locator('#calc-service').getAttribute('href'),/\/en\/servers$/);
+    // The language switch keeps the same document. Start a new visit for the reverse action order.
+    await page.goto(origin+'/en/calculator?mode=servers');
+    await page.waitForFunction(()=>window.calls.some(a=>a[2]==='calc_open'));
+    assert.equal(await hits('calc_use'),0);
+    await task('recovery').click();
+    await task('backup').click();
+    assert.equal((await context('calc_use')).task,'recovery');
+    const usesBeforeEdit=await hits('calc_use');
+    assert.deepEqual(await params('calc_server_time'),[]);
+    await set('checkMinutes',25);
+    assert.deepEqual(await params('calc_server_time'),['edited']);
+    assert.equal(await hits('calc_use'),usesBeforeEdit);
+    assert.equal(await text('#calc-total'),'1h40min');
+    assert.match(await text('#calc-unit'),/4weeks/);
+    assert.match(clean(await copyEstimate()),/1h40min.*4weeks/);
     for(const key of tasks){
       await task(key).click();
       assert.doesNotMatch(await page.locator('main').innerText(),/[а-яё]/i);
@@ -414,7 +469,16 @@ for (const type of [chromium,webkit]) {
           assert.equal(await text('#calc-total'),lang?'18h':'18ч');
           if(width<=768)assert.match(await text('#calc-preview'),lang?/18h/:/18ч/);
         }
-        if(mode==='servers')await task('recovery').click();
+        if(mode==='servers'){
+          await set('checkMinutes',25);
+          assert.equal(await text('#calc-total'),lang?'1h40min':'1ч40мин');
+          if(width<=768)assert.match(await text('#calc-preview'),lang?/1h40min.*4weeks/:/1ч40минза4недели/);
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),width+'px backup');
+          await task('recovery').click();
+          assert.equal((await context('calc_use')).task,'backup');
+          assert.deepEqual(await params('calc_task'),['recovery']);
+          assert.doesNotMatch(await text('#calc-preview'),/1h40min|1ч40мин/);
+        }
         const clipped=await page.evaluate(()=>[...document.querySelectorAll('.calc-tab,.calc-choice,.calc-actions a,.calc-mini,.calc-result')]
           .filter(n=>n.clientWidth && n.scrollWidth > n.clientWidth+2).map(n=>n.innerText));
         assert.deepEqual(clipped,[],width+'px '+mode);

@@ -1,6 +1,6 @@
 // Short intent-specific phrases for Yandex. These do not replace visible headings or copy.
 const terms = {
-  '/calculator': ['разгрузить команду, экономия времени, автоматизация, поддержка сайта, настройка сервера', 'free up time, team automation, website support, server setup'],
+  '/calculator': ['разгрузить команду, расчёт времени на задачи, автоматизация, поддержка сайта, проверка сервера', 'free up time, task time estimate, automation, website support, server checks'],
   '/': ['сайты для бизнеса, интеграции CRM, автоматизация бизнеса', 'business websites, CRM integration, business automation'],
   '/services': ['услуги разработки, стоимость сайта, автоматизация по подписке', 'development services, website pricing, automation subscriptions'],
   '/sites': ['создание сайта для бизнеса, сайт-презентация, редизайн сайта', 'business website development, company websites, website redesign'],
@@ -13,7 +13,7 @@ const terms = {
   '/bitrix24': ['интеграция CRM с сайтом, интеграция Битрикс24 с Telegram, передача заявок в CRM', 'website CRM integration, Bitrix24 and Telegram, CRM lead capture'],
   '/ai': ['внедрение ИИ в бизнес, ИИ-ассистент для бизнеса, помощник по документам', 'AI implementation, business AI assistant, document search'],
   '/ai-call-analysis': ['анализ звонков с ИИ, контроль качества звонков, анализ звонков отдела продаж', 'AI call analysis, call quality monitoring, sales call reviews'],
-  '/servers': ['настройка VPS, установка n8n на сервер, резервное копирование', 'VPS setup, self-hosted n8n, server backups']
+  '/servers': ['настройка VPS, установка n8n на сервер, настройка резервного копирования, мониторинг сервера', 'VPS setup, self-hosted n8n, automated backups, server monitoring']
 };
 
 export function termsFor(path) {
