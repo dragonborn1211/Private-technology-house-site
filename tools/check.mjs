@@ -648,7 +648,7 @@ for (const [w, h, tag, lang] of [[1440, 900, 's1440', 'ru'], [1700, 930, 's1700'
       const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((sc) => { try { return JSON.parse(sc.textContent); } catch (e) { return { error: e.message }; } });
       const faq = ld.find((x) => x['@type'] === 'FAQPage'), org = ld.find((x) => x['@type'] === 'Organization'), nb = (t) => t.replace(/\s+/g, ' ').trim();
       const qs = faq ? faq.mainEntity.map((q) => nb(q.name) + '|' + nb(q.acceptedAnswer.text)) : [], sums = [...document.querySelectorAll('[data-faq] .fq')].map((d) => nb(d.querySelector('summary').textContent) + '|' + nb(d.querySelector('p').textContent));
-      return { missing, errs: ld.filter((x) => x.error).length, types: ld.map((x) => x['@type']).join(','), offers: org && org.hasOfferCatalog ? org.hasOfferCatalog.itemListElement.length : 0, faqOk: qs.length === 9 && qs.join('#') === sums.join('#'), qs: qs.length, sums: sums.length };
+      return { missing, errs: ld.filter((x) => x.error).length, types: ld.map((x) => x['@type']).join(','), offers: org && org.hasOfferCatalog ? org.hasOfferCatalog.itemListElement.length : 0, faqOk: qs.length === 11 && qs.join('#') === sums.join('#'), qs: qs.length, sums: sums.length };
     });
     if (st.missing.length) bad.push(`якоря без цели: ${st.missing.join(', ')}`);
     if (st.errs || st.types !== 'BreadcrumbList,Organization,FAQPage' || st.offers !== 7 || !st.faqOk) bad.push(`JSON-LD: ошибок ${st.errs}, типы ${st.types}, услуг ${st.offers}, вопросы ${st.qs} / ${st.sums}, совпадают ${st.faqOk}`);
@@ -1005,7 +1005,7 @@ console.log('\nкейсы и готовые автоматизации');
   await page.click('[data-filter=""]'); await page.clock.runFor(800);
   // Отдельные вопросы каталога привязаны к видимой панели и её FAQPage.
   const faq = await page.evaluate(() => ({ types: [...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => JSON.parse(x.textContent)['@type']).join(','), plate: (document.querySelector('#faq [data-faq-open]') || {}).dataset?.faqOpen, n: document.querySelectorAll('[data-faq] .fq').length, old: document.querySelectorAll('.sv-q').length }));
-  if (faq.types !== 'BreadcrumbList,Service,FAQPage' || faq.plate !== 'faq-sub' || faq.n !== 5 || faq.old) bad.push(`каталог, вопросы: ${JSON.stringify(faq)}`);
+  if (faq.types !== 'BreadcrumbList,Service,FAQPage' || faq.plate !== 'faq-sub' || faq.n !== 8 || faq.old) bad.push(`каталог, вопросы: ${JSON.stringify(faq)}`);
   // сроков нет; цена — только «от 5 000 ₽» (TASK-prices.md: шаг «Работает»; вопросы — в панели, она скрыта)
   const atext = await page.evaluate(() => document.body.innerText);
   if (/\d+\s*(дн|час|недел)/.test(atext)) bad.push('каталог: сроки в тексте');
@@ -1236,7 +1236,7 @@ console.log('\nструктура: услуги, «Как работаем», с
       steps: document.querySelectorAll('[data-sec="process"] .sv-step').length, care: !!document.querySelector('#after a[href="care"]'),
       sm: ['after', 'sub-how', 'process'].map((i) => getComputedStyle(document.getElementById(i).querySelector('[style*="scroll-margin-top"]') || document.getElementById(i)).scrollMarginTop).join(',') }));
     if (r.order !== 'hero,process,automation,integrations,ai,care,subs,sites,redesign,apps,servers,after,faq,contact,foot') bad.push(`услуги: порядок ${r.order}`);
-    if (r.after !== 3 || r.subs !== 3 || r.h2.includes('После запуска') || r.q !== 9 || r.quit || r.proc !== 1 || r.steps !== 4 || !r.care || r.sm !== '88px,88px,88px') bad.push(`услуги: ${JSON.stringify({ after: r.after, subs: r.subs, q: r.q, quit: r.quit, proc: r.proc, steps: r.steps, care: r.care, sm: r.sm })}`);
+    if (r.after !== 3 || r.subs !== 3 || r.h2.includes('После запуска') || r.q !== 11 || r.quit || r.proc !== 1 || r.steps !== 4 || !r.care || r.sm !== '88px,88px,88px') bad.push(`услуги: ${JSON.stringify({ after: r.after, subs: r.subs, q: r.q, quit: r.quit, proc: r.proc, steps: r.steps, care: r.care, sm: r.sm })}`);
     await page.close();
   }
   // «Как работаем»
@@ -2388,7 +2388,7 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
     const ot = one((h.match(/<meta property="og:title" content="([^"]*)"/) || [])[1] || ''), od = one((h.match(/<meta property="og:description" content="([^"]*)"/) || [])[1] || '');
     if (tt !== t || !dd.startsWith(d) || ot !== tt || od !== dd) bad.push(`${f}: title / description`);
   }
-  const SV = { sites: ['Сайты-презентации', 59000, 9], bitrix24: ['Интеграции', 5000, 8], ai: ['AI-ассистенты', 5000, 8], apps: ['Приложения', 150000, 7], servers: ['Серверы', 5000, 8], care: ['Сопровождение сайта', 10000, 8] };
+  const SV = { sites: ['Сайты-презентации', 59000, 12], bitrix24: ['Интеграции', 5000, 11], ai: ['AI-ассистенты', 5000, 11], apps: ['Приложения', 150000, 10], servers: ['Серверы', 5000, 11], care: ['Сопровождение сайта', 10000, 11] };
   const panelQ = new Set([...src['services.html'].matchAll(/<summary>([\s\S]*?)<i/g)].map((m) => one(m[1]))), seen = new Set();
   for (const [n, [crumb, min, nq]] of Object.entries(SV)) {
     const h = src[n + '.html'], lds = [...h.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
@@ -3074,7 +3074,7 @@ console.log('\nпанель разбора работы');
 // TASK-faq-panel.md: «Вопросы» на услугах и в каталоге — плашка .faq-link, по клику — панель [data-faq] (как у кейсов, assets/faq.js).
 // Плашка услуг — панель с начала, каталога — на группе «Подписка и шаблоны»; «Вопросы» в подвале этих двух страниц открывает панель на
 // месте, с главной — services#faq и панель после сборки; закрывают ×, подложка, Esc, «Назад», свайп; фокус — на плашку.
-// Счётчик = числу <details> (услуги 9, каталог 5). Клик и Enter открывают ответ, плюс становится минусом; колесо крутит тело, страница стоит;
+// Счётчик = числу <details> (услуги 11, каталог 8). Клик и Enter открывают ответ, плюс становится минусом; колесо крутит тело, страница стоит;
 // EN без кириллицы; без JS — вопросы на месте плашки; Метрика faq_open { page } только после «Принять».
 console.log('\nпанель «Частые вопросы»');
 {
@@ -3106,7 +3106,7 @@ console.log('\nпанель «Частые вопросы»');
       return { n: f.querySelectorAll('details.fq').length, opened: f.querySelectorAll('details.fq[open]').length, plate: nb(document.querySelector('.faq-link .fk').textContent), count: nb(f.querySelector('.cp-count').textContent),
         groups: [...f.querySelectorAll('.cp-grp')].map((g) => g.id + ':' + g.querySelectorAll('.fq').length).join(','), old: document.querySelectorAll('.sv-q, [data-sec="faq"] details').length,
         inSec: !!f.closest('[data-sec]'), dlg: [sh.getAttribute('role'), sh.getAttribute('aria-modal'), sh.getAttribute('aria-labelledby')].join(',') }; });
-    if (c.n !== 9 || c.opened || c.plate !== 'Частые вопросы' || c.count !== `Частые вопросы · ${c.n}` || c.groups !== 'faq-sites:5,faq-sub:4' || c.old || c.inSec || c.dlg !== 'dialog,true,faq-t') bad.push('разметка: ' + JSON.stringify(c));
+    if (c.n !== 11 || c.opened || c.plate !== 'Частые вопросы' || c.count !== `Частые вопросы · ${c.n}` || c.groups !== 'faq-sites:6,faq-sub:5' || c.old || c.inSec || c.dlg !== 'dialog,true,faq-t') bad.push('разметка: ' + JSON.stringify(c));
     await toFaq(page); await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(shots, 'faq-plate-1440.png') });
     const y0 = await page.evaluate(() => Math.round(scrollY));
@@ -3163,7 +3163,7 @@ console.log('\nпанель «Частые вопросы»');
         all: f.querySelectorAll('details.fq').length, group: f.querySelectorAll('#faq-sub details.fq').length,
         opened: f.querySelectorAll('details.fq[open]').length };
     });
-    if (catalog.all !== 5 || catalog.group !== 5 || catalog.opened || catalog.count !== 'Частые вопросы · 5') bad.push('вопросы каталога: ' + JSON.stringify(catalog));
+    if (catalog.all !== 8 || catalog.group !== 8 || catalog.opened || catalog.count !== 'Частые вопросы · 8') bad.push('вопросы каталога: ' + JSON.stringify(catalog));
     await toFaq(page); await page.waitForTimeout(400);
     await page.click('.faq-link'); await page.waitForTimeout(900);
     let s = await fst(page);
@@ -3247,7 +3247,7 @@ console.log('\nпанель «Частые вопросы»');
     await ctx.close();
   }
   if (bad.length) fail('панель «Частые вопросы»: ' + bad.join('; '));
-  else console.log('  ✓ В панели услуг 9 вопросов, в каталоге 5. Проверены фокус, клавиатура, прокрутка, свайп, закрытие, фильтр и переходы по #faq. Цель faq_open только после согласия. EN без кириллицы. Без JS вопросы доступны на странице');
+  else console.log('  ✓ В панели услуг 11 вопросов, в каталоге 8. Проверены фокус, клавиатура, прокрутка, свайп, закрытие, фильтр и переходы по #faq. Цель faq_open только после согласия. EN без кириллицы. Без JS вопросы доступны на странице');
 }
 // TASK-perf.md: панель замеров assets/perf-hud.js грузится только по ?hud (и держится до конца вкладки, ?hud=0 — выключить);
 // холст частиц — в документе (position: absolute внутри .pt, сдвиг translate3d), высота — окно и запас 15 % сверху и снизу;

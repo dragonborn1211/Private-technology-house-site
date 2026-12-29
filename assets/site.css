@@ -273,6 +273,8 @@ html.cp-lock,html.cp-lock body{overflow:hidden}
 @media (max-width:760px){.faq-link{padding:22px 20px}}
 @media (max-width:390px){.faq-link .fk{grid-column:1 / -1;white-space:normal}.faq-link .fa{grid-row:2}}
 @media (prefers-reduced-motion:reduce){.faq-link .fa svg{transition:none}}
+/* Direct links to inline questions must clear the fixed header. */
+.cp-faq#faq,.cp-faq #faq{scroll-margin-top:88px}
 .cp-faq .cp-grp{margin:34px 0 0}
 .cp-faq .cp-grp:first-of-type{margin-top:28px}
 .cp-faq .fq{border-bottom:1px solid rgba(188,211,222,.12)}

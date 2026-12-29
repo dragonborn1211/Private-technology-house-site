@@ -52,8 +52,19 @@ function solutionPages(html,lang) {
     'До запуска согласуем объём работы, сроки, стоимость, лимиты и расходы на сторонние сервисы и ИИ. Новые функции и интеграции оплачиваются отдельно.',
     'Если вы отмените подписку, автоматизация остановится. По запросу передадим ваши данные, которые хранятся у нас.'
   ];
+  const question=([q,a],index)=>{
+    const suffix=index?'-'+(index+1):'';
+    const trigger='solution-question'+suffix, answer='solution-answer'+suffix;
+    return `<div class="solution-faq">
+              <button type="button" class="solution-question" id="${trigger}" popovertarget="${answer}">${esc(q)}<i aria-hidden="true"></i></button>
+              <div id="${answer}" class="solution-answer" popover="auto" role="region" aria-labelledby="${trigger}" data-pt-skip>
+                <p>${esc(a)}</p>
+                <button type="button" popovertarget="${answer}" popovertargetaction="hide" aria-label="${en?'Close answer':'Закрыть ответ'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+              </div>
+            </div>`;
+  };
   return Object.entries(solutions).map(([slug,content])=>{
-    const [h1,description,need,steps,sample,limit,q,a,proof]=content[lang];
+    const [h1,description,need,steps,sample,limit,faq,proof]=content[lang];
     const card=d.getElementById(slug);
     const label=clean(card.querySelector('.obj-h'));
     // The catalogue owns the flow key (e.g. b24-report uses b24-digest), label and colour.
@@ -84,14 +95,8 @@ function solutionPages(html,lang) {
             <ul class="cp-list">${items.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul>
             <div class="solution-price"><strong>${price}</strong>${cta.outerHTML}</div>
           </section>
-          <section class="cp-sec"><h2 class="cp-lab">${more}</h2>
-            <div class="solution-faq">
-              <button type="button" class="solution-question" id="solution-question" popovertarget="solution-answer">${esc(q)}<i aria-hidden="true"></i></button>
-              <div id="solution-answer" class="solution-answer" popover="auto" role="region" aria-labelledby="solution-question" data-pt-skip>
-                <p>${esc(a)}</p>
-                <button type="button" popovertarget="solution-answer" popovertargetaction="hide" aria-label="${en?'Close answer':'Закрыть ответ'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
-              </div>
-            </div>
+          <section id="faq" class="cp-sec"><h2 class="cp-lab">${more}</h2>
+            ${faq.map(question).join('\n            ')}
           </section>
           <nav class="cp-svc">${link(prefix+'automations#'+slug,back,true)}${link(prefix+content.service,serviceName)}</nav>
         </div>
@@ -119,7 +124,7 @@ function specialtyPages(lang) {
           <section class="cp-sec"><h2 class="cp-lab">${esc(terms)}</h2><p>${esc(note)}</p></section>
           <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>${related}${slug==='ai-call-analysis'?'<a class="sv-go search-link" data-calc-entry="ai" href="'+prefix+'calculator?mode=ai">'+(lang==='en'?'How much time could AI save? →':'Сколько времени освободит ИИ? →')+'</a>':''}
             <a class="sv-go" href="#contact">${lang==='en'?'Discuss your project':'Обсудить проект'} ↓</a></div>
-          <section class="cp-sec"><h2 class="cp-lab">${lang==='en'?'Questions':'Частые вопросы'}</h2>${questions}</section>
+          <section id="faq" class="cp-sec"><h2 class="cp-lab">${lang==='en'?'Questions':'Частые вопросы'}</h2>${questions}</section>
         </div>
       </article>`};
   });

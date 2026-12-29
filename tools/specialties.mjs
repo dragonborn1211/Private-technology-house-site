@@ -19,6 +19,8 @@ export const specialties = {
       link: 'Создание и редизайн сайтов →',
       relatedLabel: 'Поддержка сайта по подписке →',
       faq: [
+        ["Что такое рефакторинг сайта простыми словами?", "Это правка кода, после которой сайт для посетителя работает по-прежнему, а вносить изменения становится проще. Например, разработчик разбивает длинную программу оформления заказа на короткие шаги. Покупатель видит ту же корзину, а причину ошибки в расчёте доставки теперь легче найти."],
+        ["Что прислать разработчику, если ошибка появляется не каждый раз?", "Укажите страницу, устройство и примерное время сбоя. Опишите, что нажали, чего ожидали и что увидели. Например, после выбора доставки на телефоне пропала кнопка заказа. Если прикладываете снимок экрана, скройте контакты и данные заказа."],
         ['Можно ли заказать одну правку без редизайна?', 'Да. Если нужно починить форму или кнопку, можно сохранить внешний вид сайта. Пришлите пример сбоя. По нему уточним, можем ли взяться за задачу и какие доступы потребуются. Пароли в первом сообщении не нужны.'],
         ['Поможет ли рефакторинг ускорить сайт?', 'Не всегда. Сначала замеряют загрузку страницы и выясняют, на что уходит время. Если задержку вызывает большая фотография, стоит начать с неё. После правки сравните загрузку той же страницы на том же устройстве при одинаковой скорости сети.'],
         ['В чём разница между доработкой и поддержкой?', 'У доработки есть конкретный результат, например заявка снова доходит до менеджера. Для регулярных обновлений, резервных копий и наблюдения за работой сайта подойдёт сопровождение.']
@@ -41,6 +43,8 @@ export const specialties = {
       link: 'Website development and redesign →',
       relatedLabel: 'Ongoing website support →',
       faq: [
+        ["What is website refactoring in plain English?", "Developers reorganise the code so the site still works the same way for visitors but is easier to update. For example, a developer might split checkout code into smaller steps. Customers see the same basket, but a delivery calculation error is easier to trace."],
+        ["What should I share if a website issue only happens sometimes?", "Include the page, device and approximate time. Describe what you tapped, what you expected and what happened. For instance, the order button disappeared on your phone after you chose delivery. Hide contact and order details in screenshots."],
         ['Can I request a single fix without a redesign?', 'Yes. A broken button or form can often be fixed without changing the design. Send an example so we can confirm whether we can help and what access we would need. Leave passwords out of your first message.'],
         ['Will refactoring make my site faster?', 'It depends. Measure the page load first to see where the time goes. If a large photo causes the delay, start there. After the change, compare the same page on the same device at the same connection speed.'],
         ['How is a fix different from ongoing support?', 'A fix has a specific outcome, such as getting enquiries through to sales again. A support plan covers recurring work such as updates, backups and monitoring.']
@@ -65,6 +69,9 @@ export const specialties = {
       note: 'Это разовая разработка. Для оценки нужны список экранов, источник данных и правила обмена с CRM. В смете уточним, какие интеграции входят в проект. Сопровождение после запуска обсудим отдельно.',
       link: 'Форматы приложений и цены →',
       faq: [
+        ["Что такое Telegram Mini App простыми словами?", "Это мини-приложение, которое открывается внутри Telegram. Например, клиент нажимает кнопку в боте, видит каталог с фотографиями, выбирает товары и оформляет заказ в том же окне."],
+        ["Как не менять цены вручную и на сайте, и в Telegram?", "Выберите одно место, где хранится актуальная цена. Проверьте, можно ли передавать её в мини-приложение. Для проверки измените цену тестового товара и сравните её на сайте, в каталоге Telegram и в корзине."],
+        ["С чего начать разработку мини-приложения для записи?", "Опишите одну запись от выбора услуги до подтверждения. Откуда берётся расписание, в какой момент время считается занятым и как клиент узнаёт о записи? Для первого примера хватит одной услуги, одного специалиста и одного дня."],
         ['Чем мини-приложение отличается от Telegram-бота?', 'С ботом общаются сообщениями и кнопками. В мини-приложении можно показать карточки, фильтры и корзину на одном экране. Бот может открывать это окно.'],
         ['Нужен ли отдельный сайт для заказов?', 'Публичный сайт необязателен. Самому мини-приложению нужно место для размещения. Если каталог уже ведётся на сайте, сначала проверим, можно ли использовать его данные.']
       ]
@@ -85,6 +92,9 @@ export const specialties = {
       note: 'This is a one-off project. The estimate depends on screens, data sources and CRM rules. We specify the included integrations in the quote and discuss ongoing support separately.',
       link: 'App options and pricing →',
       faq: [
+        ["What is a Telegram Mini App?", "It's an app that opens inside Telegram. For example, a customer taps a button in a bot, browses a catalogue with photos, chooses products and places an order in the same window."],
+        ["How can I avoid updating prices twice on my website and in Telegram?", "Choose one place to maintain current prices. Check whether the mini app can read them from there. Change the price of a test product and compare it on the website, in the Telegram catalogue and in the basket."],
+        ["Where should I start with a booking mini app?", "Describe one booking from service selection to confirmation. Where do available times come from, when does the slot become unavailable and how does the customer find out? Start with one service, one person and one day."],
         ['How is a Mini App different from a Telegram bot?', 'A bot uses messages and buttons. A Mini App can display products, filters and a basket on one screen. A bot can open that screen.'],
         ['Do I need a separate website to take orders?', 'A public website is optional. The Mini App itself needs hosting. If your website already has a catalogue, we first check whether its data can be reused.']
       ]
@@ -108,6 +118,9 @@ export const specialties = {
       note: 'Для оценки нужны объём звонков, способ получения записей и место для отчёта. Согласуем подключение CRM, критерии разбора, лимиты и расходы на обработку. Запуск и сопровождение входят в подписку в согласованном объёме.',
       link: 'Условия внедрения ИИ →',
       faq: [
+        ["Что такое речевая аналитика простыми словами?", "Это разбор разговоров по выбранным вопросам. Например, руководитель хочет узнать, почему покупатели откладывают заказ. В отчёте можно сгруппировать причины, а затем прослушать нужные фрагменты и проверить выводы."],
+        ["Как понять, что ИИ правильно оценил звонок?", "Пусть руководитель и ИИ независимо проверят одну запись по одинаковым правилам. Например, договорились ли стороны о дате следующего звонка? Если выводы расходятся, прослушайте этот момент и уточните правило. Решение об оценке сотрудника остаётся за человеком."],
+        ["Какие звонки взять для первой проверки качества?", "Подберите разные примеры, в том числе успешную продажу, отказ и короткий разговор без заказа. Уточните, какие записи разрешено использовать. На первом обсуждении достаточно описать ситуации без имён и телефонов клиентов."],
         ['Чем анализ звонка отличается от расшифровки?', 'Расшифровка передаёт разговор текстом. Анализ сопоставляет его с конкретными правилами, например проверяет, уточнил ли менеджер задачу клиента.'],
         ['Можно ли получать итоги в Telegram?', 'Да. В нашем проекте менеджер видит разбор в CRM, а сводку за день можно получить в Telegram. Состав сводки и круг получателей согласуем до запуска.']
       ]
@@ -128,6 +141,9 @@ export const specialties = {
       note: 'We estimate the work from call volume, access to recordings and where the report should appear. We agree on CRM access, criteria, limits and processing costs. The subscription covers setup and support within the agreed scope.',
       link: 'AI setup and support terms →',
       faq: [
+        ["What is speech analytics in plain English?", "It means reviewing conversations to answer specific questions. For example, a sales lead may want to know why buyers put orders on hold. A report can group the reasons so the team can listen to relevant excerpts and check the findings."],
+        ["How do I check an AI call review?", "Have a manager and the AI review the same recording independently using the same rules. Did both parties agree on a date for the next call? If the reviews differ, listen to that part and clarify the rule. A person makes the final assessment."],
+        ["Which calls should we use for the first quality check?", "Include a sale, a refusal and a short conversation without an order. Confirm which recordings you are allowed to use. For the initial discussion, describe the situations without customer names or phone numbers."],
         ['How does analysis differ from transcription?', 'A transcript turns speech into text. Analysis compares the conversation with specific rules, such as whether the rep clarified the customer’s needs.'],
         ['Can we receive summaries in Telegram?', 'Yes. In our project, reps see reviews in the CRM and a daily summary is available in Telegram. We agree on the content and recipients before launch.']
       ]

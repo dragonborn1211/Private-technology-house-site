@@ -79,8 +79,16 @@ try{
   c(new Set(ld.map(o=>o['@type'])).size===ld.length,'duplicate schema');
   const faq=faqData(d,canonical),schema=type=>ld.find(o=>o['@type']===type);
   c(JSON.stringify(faq?.mainEntity)===JSON.stringify(schema('FAQPage')?.mainEntity),'FAQ mismatch');
+  if(faq){
+    const questions=faq.mainEntity.map(q=>q.name);
+    c(new Set(questions).size===questions.length,'duplicate FAQ question');
+    c(!!one('#faq'),'missing FAQ anchor');
+    if(one('[data-faq]')){
+      const count=one('[data-faq] .cp-count');
+      c(count && text(count).endsWith('· '+questions.length),'FAQ panel count');
+    }
+  }
   if(/^\/(en\/)?servers$/.test(url)){
-    c(text(one('[data-faq] .cp-count')).endsWith('· '+faq?.mainEntity.length),'server FAQ count');
     const entry=one('a[data-calc-entry="servers"]');
     c(entry && new URL(entry.href,canonical).href===SITE+(locale==='en'?'/en':'')+'/calculator?mode=servers','server estimate link');
   }
@@ -130,8 +138,11 @@ try{
   c(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no JS overflow');
   if(faq)c(await page.locator('details.fq summary,.solution-question').first().isVisible(),'FAQ unavailable without JS');
   if(url.includes('/solutions/')){
-    await page.locator('.solution-question').click();
-    c(await page.locator('.solution-answer p').isVisible(),'answer unavailable without JS');
+    for(const entry of await page.locator('.solution-faq').all()){
+      await entry.locator('.solution-question').click();
+      c(await entry.locator('.solution-answer p').isVisible(),'answer unavailable without JS');
+      await page.keyboard.press('Escape');
+    }
   }
   if(/\/(work|solutions)\//.test(url))c((await page.locator('main').innerText()).length>350,'short detail');
   report.push({url,status:resp.status,locale,canonical,h1,title:d.title,description:desc,links:outgoing.length,templates,visible:visible.length,ld:ld.map(o=>o['@type']),lastmod:stamp});

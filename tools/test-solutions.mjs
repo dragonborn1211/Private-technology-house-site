@@ -13,7 +13,7 @@ async function checkSolution(page,slug,expected,width){
   assert.equal(await diagram.locator('canvas').getAttribute('data-flow'),expected.flow,slug);
   assert.equal(await page.locator('.solution-body .btn').getAttribute('data-tg'),expected.cta,slug);
   const end=page.locator('.solution-body .case-end.glass.fr');
-  for(const part of ['.solution-price .btn','.cp-list','.solution-question','.cp-svc']) {
+  for(const part of ['.solution-price .btn','.cp-list','.cp-svc']) {
     assert.equal(await end.locator(part).count(),1,slug+' frame '+part);
   }
   // An empty canvas passes visibility checks. Check drawn pixels before any clicks.
@@ -33,21 +33,27 @@ async function checkSolution(page,slug,expected,width){
 }
 async function checkAnswer(page,slug){
   const end=page.locator('.solution-body .case-end');
-  const question=end.locator('.solution-question'),answer=end.locator('.solution-answer');
   const measure=()=>end.evaluate(n=>[n.offsetHeight,n.querySelector('.cp-svc').offsetTop,n.offsetWidth]);
-  await center(question);
-  await question.focus();
-  const before=await measure();
-  await question.press('Enter');
-  await answer.locator('p').waitFor({state:'visible'});
-  assert.deepEqual(await measure(),before,slug+' expanded frame');
-  assert(await answer.evaluate(el=>{
-    const r=el.getBoundingClientRect();
-    return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth;
-  }),slug+' answer outside screen');
-  await page.keyboard.press('Escape');
-  await answer.waitFor({state:'hidden'});
-  assert.deepEqual(await measure(),before,slug+' collapsed frame');
+  const rows=end.locator('.solution-faq');
+  assert.equal(await rows.count(),2,slug+' FAQ count');
+  for(const row of await rows.all()){
+    const question=row.locator('.solution-question'),answer=row.locator('.solution-answer');
+    assert.equal(await question.getAttribute('popovertarget'),await answer.getAttribute('id'));
+    assert.equal(await answer.getAttribute('aria-labelledby'),await question.getAttribute('id'));
+    await center(question);
+    await question.focus();
+    const before=await measure();
+    await question.press('Enter');
+    await answer.locator('p').waitFor({state:'visible'});
+    assert.deepEqual(await measure(),before,slug+' expanded frame');
+    assert(await answer.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&el.scrollWidth<=el.clientWidth;
+    }),slug+' answer outside screen');
+    await page.keyboard.press('Escape');
+    await answer.waitFor({state:'hidden'});
+    assert.deepEqual(await measure(),before,slug+' collapsed frame');
+  }
 }
 for(const bt of [chromium,webkit]){
  const browser=await bt.launch();
