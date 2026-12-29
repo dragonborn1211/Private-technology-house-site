@@ -1246,7 +1246,7 @@ console.log('\nструктура: услуги, «Как работаем», с
     });
     if (w === 1440) {
       if (r.dirs !== 'sites:5:1:1 servers:5:1:1 care:5:1:1 automation:5:1:1' || r.secs !== 4 || r.alias !== 'apps>sites integrations>automation ai>automation') bad.push(`process.html: направления ${r.dirs}, секций ${r.secs}, якоря ${r.alias}`);
-      if (r.h1 !== 'Как мы работаем.' || !/Как работаем/.test(r.cur)) bad.push(`process.html: H1 «${r.h1}», текущий пункт ${r.cur}`);
+      if (r.h1 !== 'Как мы работаем' || !/Как работаем/.test(r.cur)) bad.push(`process.html: H1 «${r.h1}», текущий пункт ${r.cur}`);
       r.links.forEach((x) => {
         const [p0, id] = x.split('#'), pg = p0 && !/\.html$/.test(p0) ? p0 + '.html' : p0;
         const ok = x === 'assets/founder.webp' ? existsSync(path.join(root, x))
@@ -2701,7 +2701,7 @@ console.log(`\nрежимы сборки: полная / быстрая / сра
     await page.clock.runFor(100); await page.waitForTimeout(700);
     const r = await page.evaluate(() => ({ rep: document.getElementById('pt-site').hasAttribute('data-repeat'), h1: document.querySelector('h1').textContent.replace(/\s+/g, ' ').trim() }));
     r.m = await mode(); r.on = await h1on(page);
-    return r.m === 'fast' && r.rep && r.on && r.h1 === 'Как мы работаем.' ? '' : JSON.stringify(r);
+    return r.m === 'fast' && r.rep && r.on && r.h1 === 'Как мы работаем' ? '' : JSON.stringify(r);
   });
   for (const m of ['full', 'fast', 'instant']) await scene(`?intro=${m}`, `index.html?intro=${m}`, `sessionStorage.setItem('pt-seen', '["index"]')`, async (page, mode) => { await page.clock.runFor(100); const got = await mode(); return got === m ? '' : got; });
   await scene('хранилище запрещено → полная', 'index.html', `Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }); Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('denied'); } });`, async (page, mode) => { await page.clock.runFor(4000); const r = { m: await mode(), hero: await page.evaluate(() => document.querySelector('[data-sec="hero"]').classList.contains('s-done')) }; return r.m === 'full' && r.hero ? '' : JSON.stringify(r); });

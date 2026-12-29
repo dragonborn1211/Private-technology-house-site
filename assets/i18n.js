@@ -1003,7 +1003,7 @@
     'Данные ваши': 'Your data stays yours',
     // «Как работаем» (process.html)
     'Как мы': 'How we',
-    'работаем.': 'work.',
+    'работаем': 'work',
     'У каждого направления свой порядок работы. Смету называем до старта, результат показываем по ходу.': 'Each service has its own process. We give the estimate before we start and show results as we go.',
     'Проект · разово': 'Project · one-off',
     'Проект · по задаче': 'Project · per task',
