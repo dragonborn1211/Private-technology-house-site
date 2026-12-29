@@ -1,5 +1,6 @@
 import { parseHTML } from 'linkedom';
 import { SITE } from './routes.mjs';
+import { termsFor } from './search-terms.mjs';
 import { faqData, dataTag, reading, serviceData } from './detail-pages.mjs';
 
 // Preserve hand-written page markup. Only replace metadata and the two publication slots.
@@ -16,6 +17,11 @@ export function prepare(html, url, articles) {
   const more=reading(articles,url);
   if(more) html=html.replace('<section data-sec="contact"', ()=>'<!--reading-->'+more+'<!--/reading--><section data-sec="contact"');
   if(url==='/404')return html;
+  const terms=termsFor(url);
+  if(terms) {
+    html=html.replace(/<meta name="keywords" content="[^"]*">\n?/g,'')
+      .replace(/<meta name="description" content="[^"]*">/, tag=>tag+'\n<meta name="keywords" content="'+terms+'">');
+  }
   const {document:d}=parseHTML(html);
   const address=SITE+url, byType=new Map();
   for(const s of d.querySelectorAll('script[type="application/ld+json"]')){
@@ -29,7 +35,7 @@ export function prepare(html, url, articles) {
       if(o.hasOfferCatalog)o.hasOfferCatalog.itemListElement=['sites','apps','servers','automation','bitrix24','ai','care'].map(id=>({'@type':'Service','@id':SITE+(en?'/en/':'/')+id+'#service'}));
     }
     if(type==='BreadcrumbList')o['@id']=address+'#breadcrumbs';
-    if(type==='Service'){o['@id']=address+'#service';o.url=address;}
+    if(type==='Service'){o['@id']=address+'#service';o.url=address;o.description=d.querySelector('meta[name=description]').content;}
     byType.set(type,o);
   }
   if(/^\/(?:en\/)?automations?$/.test(url)){

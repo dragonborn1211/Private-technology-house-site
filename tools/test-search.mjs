@@ -7,6 +7,7 @@ import { blogEntries } from './blog.mjs';
 import { versions } from './bump.mjs';
 import { changedUrls } from './indexnow.mjs';
 import { faqData } from './detail-pages.mjs';
+import { termsFor } from './search-terms.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
@@ -65,6 +66,8 @@ try{
   const templates=all('template').length;
   all('template,script:not([type="application/ld+json"]),.wf').forEach(e=>e.remove());
   const h1=text(one('h1'));c(all('h1').length===1,'H1 count');
+  const terms=termsFor(url);
+  c(all('meta[name=keywords]').length===(terms?1:0) && one('meta[name=keywords]')?.content===terms,'keywords or inherited terms');
   for(const [field,value] of Object.entries({title:d.title,desc,h1})){
     const k=field+' '+value;c(value&&value.length>=4&&!refs.has(k),field+' duplicate/empty '+(refs.get(k)||''));refs.set(k,url)
   }

@@ -3,6 +3,8 @@ import {readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkS
 import path from 'node:path';
 import { SITE, root, fileOf } from './routes.mjs';
 import { casePages } from './case-pages.mjs';
+import { specialties } from './specialties.mjs';
+import { termsFor } from './search-terms.mjs';
 import { solutions } from './solutions.mjs';
 
 export const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -66,7 +68,7 @@ function solutionPages(html,lang) {
     cta.className='btn btn-p';
     const serviceName=({ai:['AI-ассистенты','AI assistants'],bitrix24:['Интеграции','Integrations'],automation:['Автоматизация','Automation']})[content.service][+en];
     const path=prefix+'solutions/'+slug;
-    return {slug,path,h1,description,title:label+' | Private Technology House',service:serviceData(SITE+path,label,description,5000,true),
+    return {slug,path,h1,description,title:h1+' | PTH',service:serviceData(SITE+path,label,description,5000,true),
       body:`<article class="solution-body case-document cp-faq" style="${esc(colour)}">
         <div class="case-overview">
           <p class="cp-k mono">${esc(category)}</p>
@@ -96,13 +98,43 @@ function solutionPages(html,lang) {
       </article>`};
   });
 }
+function specialtyPages(lang) {
+  const prefix=lang==='en'?'/en/':'/';
+  return Object.entries(specialties).map(([slug,entry])=>{
+    const {parent,work}=entry, path=prefix+slug, url=SITE+path;
+    const {title,h1,description,parentLabel,sections,proof,terms,note,link,faq}=entry[lang];
+    const step=([heading,text],i)=>'<section class="cp-st'+(i?' is-now':'')+'"><h2 class="cp-lab mono">'+esc(heading)+'</h2><p>'+esc(text)+'</p></section>';
+    const story=items=>'<div class="cp-story">'+items.map(step).join('')+'</div>';
+    const questions=faq.map(([q,a])=>'<details class="fq"><summary>'+esc(q)+'<i aria-hidden="true"></i></summary><p>'+esc(a)+'</p></details>').join('');
+    const service={'@type':'Service','@id':url+'#service',url,name:h1,description,provider:{'@id':brand},
+      isRelatedTo:{'@id':SITE+prefix+parent+'#service'}};
+    return {path,title,h1,description,service,parent,parentLabel,
+      body:`<article class="solution-body case-document cp-faq" style="--c: #8ED8F8">
+        <p class="cp-lead">${esc(description)}</p>
+        ${story(sections.slice(0,2))}
+        ${story(sections.slice(2))}
+        <p class="cp-svc"><a class="sv-go" href="${prefix}work/${work}">${esc(proof)}</a></p>
+        <div class="case-end sv-mod glass fr">
+          <section class="cp-sec"><h2 class="cp-lab">${esc(terms)}</h2><p>${esc(note)}</p></section>
+          <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>
+            <a class="sv-go" href="#contact">${lang==='en'?'Discuss your project':'Обсудить проект'} ↓</a></div>
+          <section class="cp-sec"><h2 class="cp-lab">${lang==='en'?'Questions':'Частые вопросы'}</h2>${questions}</section>
+        </div>
+      </article>`};
+  });
+}
+
 function render(item,en,template,versions,articles) {
   const {document:d}=parseHTML(template);
-  const work=!item.service, prefix=en?'/en/':'/', parent=prefix+(work?'cases':'automations');
-  const label=work?(en?'Work':'Работы'):(en?'Ready-made solutions':'Готовые решения');
-  const home=en?'Home':'Главная', current=work?(en?'Case study':'Кейс'):(en?'Solution':'Решение');
+  const work=!item.service, prefix=en?'/en/':'/', parent=prefix+(item.parent || (work?'cases':'automations'));
+  const label=item.parentLabel || (work?(en?'Work':'Работы'):(en?'Ready-made solutions':'Готовые решения'));
+  const home=en?'Home':'Главная', current=item.parent?(en?'Service':'Услуга'):work?(en?'Case study':'Кейс'):(en?'Solution':'Решение');
   const url=SITE+item.path, ru=item.path.replace(/^\/en\//,'/'), alt='/en'+ru;
   d.title=item.title;
+  // The shared layout comes from /sites. Never copy its search terms into projects or workflows.
+  d.querySelector('meta[name=keywords]')?.remove();
+  const terms=termsFor(item.path);
+  if(terms)d.querySelector('meta[name=description]').insertAdjacentHTML('afterend','<meta name="keywords" content="'+esc(terms)+'">');
   for(const [sel,key,val] of [['meta[name=description]','content',item.description],['meta[property="og:title"]','content',item.title],['meta[property="og:description"]','content',item.description],['meta[property="og:url"]','content',url],['link[rel=canonical]','href',url]])d.querySelector(sel).setAttribute(key,val);
   for(const tag of d.querySelectorAll('link[hreflang]'))tag.setAttribute('href',SITE+(tag.hreflang==='en'||tag.getAttribute('hreflang')==='en'?alt:ru));
   for(const el of d.querySelectorAll('script[type="application/ld+json"],script[src*="faq.js"],[data-faq],#pt-site > [data-sec]:not([data-sec=hero]):not([data-sec=contact]):not([data-sec=foot])'))el.remove();
@@ -111,7 +143,7 @@ function render(item,en,template,versions,articles) {
   for(const a of d.querySelectorAll('[data-lang]'))a.setAttribute('href',a.dataset.lang==='en'?alt:ru);
   for(const a of d.querySelectorAll('a[aria-current="page"]'))a.removeAttribute('aria-current');
   for(const a of d.querySelectorAll('.nav a,.menu-nav a'))if(new URL(a.getAttribute('href'),SITE+prefix).pathname===parent)a.setAttribute('aria-current','page');
-  d.documentElement.setAttribute('data-detail',work?'work':'solution');
+  d.documentElement.setAttribute('data-detail',item.parent?'service':work?'work':'solution');
   const hero=d.querySelector('[data-sec=hero]');
   const banner=hero.querySelector('.sv-head');
   banner.outerHTML='<main class="detail-body" id="main" tabindex="-1">'+
@@ -132,7 +164,7 @@ function render(item,en,template,versions,articles) {
 export function buildDetails(versions,articles) {
   for(const lang of ['ru','en']){
     const en=lang==='en',dir=en?'en/':'',template=read(dir+'sites.html');
-    const pages=[...casePages(read(dir+'cases.html'),lang),...solutionPages(read(dir+'automations.html'),lang)];
+    const pages=[...specialtyPages(lang),...casePages(read(dir+'cases.html'),lang),...solutionPages(read(dir+'automations.html'),lang)];
     const files=new Map(pages.map(p=>[fileOf(p.path),render(p,en,template,versions,articles)]));
     for(const sub of ['work','solutions']){
       const folder=path.join(root,dir,sub);

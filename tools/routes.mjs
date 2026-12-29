@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { parseHTML } from 'linkedom';
+import { specialties } from './specialties.mjs';
 import { solutions } from './solutions.mjs';
 
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -15,7 +16,7 @@ export function caseIds(dir = root) {
   return [...document.querySelectorAll('article[id^="case-"] [data-cp-open]')].filter(a=>!a.closest('template')).map(a=>a.closest('article').id.slice(5));
 }
 export function paired(dir = root) {
-  return [...PAGES, ...caseIds(dir).map(x=>'work/'+x), ...Object.keys(solutions).map(x=>'solutions/'+x)];
+  return [...PAGES, ...Object.keys(specialties), ...caseIds(dir).map(x=>'work/'+x), ...Object.keys(solutions).map(x=>'solutions/'+x)];
 }
 export function routes(entries = [], dir = root) {
   const result = paired(dir).flatMap(name => {

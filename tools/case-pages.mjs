@@ -4,6 +4,19 @@ import { parseHTML } from 'linkedom';
 
 const text = (node) => node.textContent.replace(/\s+/g, ' ').trim();
 
+const caseTitles = {
+  "resonara": ["Интерактивный сайт игры Resonara: Soulstrings","Interactive game website for Resonara: Soulstrings"],
+  "antares": ["Сайт обсерватории Antares с бронированием ночи","Antares Observatory website with overnight bookings"],
+  "istok": ["Как восстановили Android-приложение «Исток» для работы без сети","Restoring the Istok Android app for offline use"],
+  "call-audit": ["Как отдел продаж получает разбор звонка в CRM","How a sales team gets call reviews in its CRM"],
+  "tg-crm": ["Как заказы из трёх каналов попадают в Битрикс24","Connecting three order channels to Bitrix24"],
+  "catalog": ["Автозаполнение карточек товаров из прайса поставщика","Creating product pages from a supplier price list"],
+  "agents": ["ИИ-помощник по документам компании в Telegram и веб-чате","Company document assistant in Telegram and web chat"],
+  "seo-report": ["Как мы собираем данные Метрики и Вебмастера в Telegram","Combining Yandex Metrica and Webmaster reports in Telegram"],
+  "studio-os": ["Resonara OS — задачи и аналитика игровой студии","Resonara OS — game studio tasks and analytics"],
+  "tg-sales": ["Telegram-бот для продаж с ручной проверкой оплаты","Telegram sales bot with manual payment review"],
+  "vps-recovery": ["Как восстановили четыре VPS после сбоя у провайдера","Restoring four VPS instances after a provider outage"]
+};
 export function casePages(catalogHtml, lang) {
   const { document } = parseHTML(catalogHtml);
   if (!['ru', 'en'].includes(lang) || document.documentElement.lang !== lang) throw Error('Wrong case catalogue locale');
@@ -84,10 +97,21 @@ export function casePages(catalogHtml, lang) {
     actions.append(...article.querySelectorAll(':scope > .cp-cta, :scope > .cp-svc'));
     const links = document.createElement('p');
     links.className = 'cp-svc';
+    const offer = {
+      'tg-crm': ['telegram-mini-app','Разработка Telegram Mini App','Telegram Mini App development'],
+      'call-audit': ['ai-call-analysis','Анализ звонков с ИИ','AI call analysis']
+    }[slug];
+    if (offer) {
+      const a = document.createElement('a');
+      a.className = 'sv-go';
+      a.setAttribute('href', prefix + offer[0]);
+      a.textContent = offer[lang === 'en' ? 2 : 1];
+      links.append(a);
+    }
     links.append(back);
     actions.append(links);
     article.append(actions);
-    const title = h1 + (lang === 'en' ? ' — Work' : ' — Работы') + ' | Private Technology House';
+    const title = (caseTitles[slug]?.[lang === 'en' ? 1 : 0] || h1) + (lang === 'en' ? ' | PTH case study' : ' | Кейс PTH');
     return { slug, path, title, description, h1, body: article.outerHTML };
   });
   if (!pages.length || pages.length !== articles.length) throw Error('Unmatched or missing case cards');

@@ -11,6 +11,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { specialties } from './specialties.mjs';
 import { buildAll, PAGES, SITE, ruPath, enPath } from './build-en.mjs';
 
 import { articleLinks, blogEntries, buildBlog } from './blog.mjs';
@@ -76,7 +77,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const articles=articleLinks();
   let n = 0;
   for (const f of readdirSync(root)) {
-    if (!f.endsWith('.html')) continue;
+    if (!f.endsWith('.html') || Object.hasOwn(specialties,f.slice(0,-5))) continue;
     const p = path.join(root, f), s = readFileSync(p, 'utf8');
     const page=f.startsWith('yandex')?s:prepare(s.replace(/\r\n/g,'\n'),ruPath(f.slice(0,-5)),articles);
     const t = page.replace(REF, (m, a, dir, file) => (v[file] ? `${a}${dir}${file}?v=${v[file]}"` : m));
