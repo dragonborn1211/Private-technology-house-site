@@ -11,88 +11,102 @@
   const en = () => document.documentElement.lang === 'en';
   const t = (ru, eng) => en() ? eng : ru;
   const num = (n, digits = 1) => n.toLocaleString(en() ? 'en-US' : 'ru-RU', { maximumFractionDigits: digits });
-  const rub = n => num(Math.round(n), 0) + ' ₽';
-  const hours = n => num(n) + t(' ч',' h');
-  const months = n => num(n) + t(' мес.',' mo');
-  const scenarios = {
-    automation: ['automation','Сколько стоит рутина?','What does routine work cost?', ['qty','time','salary'], ['coverage','days','dayLength','fee']],
-    integration: ['bitrix24','Сколько стоит ручной ввод?','What does data entry cost?', ['moves','minutes','salary'], ['transferShare','days','dayLength','fee']],
-    site: ['sites','Когда окупится сайт?','When will the site pay off?', ['orders','margin','build'], ['ads','hosting','period']],
-    support: ['care','Чего стоит простой?','What does downtime cost?', ['lost','margin','support'], ['reduction','period']]
+  const rub = n => num(n, 2) + ' ₽';
+  function duration(minutes) {
+    if (minutes > 0 && minutes < 1) return t('<1 мин','<1 min');
+    const rounded = Math.round(minutes), h = Math.floor(rounded / 60), m = rounded % 60;
+    const whole = h || !m ? num(h) + t(' ч',' h') : '';
+    return m ? (whole ? whole+' ' : '') + m + t(' мин',' min') : whole;
+  }
+  const owners = {
+    self: ['Я сам','I do',2],
+    developer: ['Разработчик в основном занят сайтом','Our developer mostly works on the website',10],
+    colleague: ['Сотрудник совмещает с основной работой','A colleague fits it in around their main job',3],
+    contractor: ['Каждый раз ищем исполнителя','We hire people as needed'],
+    none: ['Пока никто','No one regularly']
   };
-  // The starting figures illustrate one workload, not measured customer outcomes.
+  const scenarios = {
+    automation: ['automation','Сколько времени уходит на рутину?','How long do routine tasks take?', ['qty','time','coverage'], ['days','dayLength','salary']],
+    integration: ['bitrix24','Как часто вы переносите данные вручную?','How often do you copy data by hand?', ['moves','minutes','transferShare'], ['days','dayLength','salary']],
+    servers: ['servers','Какая задача у вас с сервером?','What do you need help with?'],
+    ai: ['ai','Сколько времени занимает разбор звонков?','How long does call review take?', ['calls','listen','review'], ['days']],
+    support: ['care','Кто сейчас занимается сайтом?','Who looks after your site?']
+  };
+  const labelOf = pair => t(pair[0],pair[1]);
   const fields = {
+    hours: ['Сколько часов в неделю уходит на эти задачи?','Hours a week on these tasks',2,0,40,.5],
+    calls: ['Звонков для разбора в день','Calls to review per day',5,0,200,1],
+    listen: ['Минут на разбор одного звонка','Minutes to review a call',10,0,120,1],
+    review: ['Минут на проверку отчёта ИИ','Minutes to check the AI report',3,0,120,1],
     qty: ['Операций в день','Tasks per day',10,0,200,1],
     time: ['Минут на операцию','Minutes per task',10,0,60,0.5],
     moves: ['Переносов в день','Transfers per day',20,0,300,1],
     minutes: ['Минут на перенос','Minutes per transfer',4,0,45,0.5],
-    salary: ['Оклад в месяц','Monthly salary',60000,0,500000,1,'₽'],
-    rate: ['Оплата за час','Hourly rate',350,0,10000,1,'₽'],
+    salary: ['Оклад в месяц (необязательно)','Monthly salary (optional)',0,0,500000,1,'₽'],
+    rate: ['Оплата за час (необязательно)','Hourly rate (optional)',0,0,10000,1,'₽'],
     days: ['Рабочих дней в месяц','Workdays per month',22,1,31,1],
     dayLength: ['Часов в рабочем дне','Hours per workday',8,1,24,0.5],
     coverage: ['Ожидаемая экономия времени','Estimated time saved',80,0,100,1,'%'],
-    transferShare: ['Ожидаемая экономия времени','Estimated time saved',90,0,100,1,'%'],
-    fee: ['Подписка в месяц','Monthly subscription',5000,0,100000,1,'₽'],
-    setup: ['Разовые затраты','Setup costs',0,0,1000000,1,'₽'],
-    period: ['Период оценки','Estimate period',12,1,60,1,'мес.','mo'],
-    orders: ['Новых заказов в месяц','New orders per month',3,0,500,1],
-    margin: ['Прибыль с одного заказа','Profit per order',6000,0,100000,1,'₽'],
-    build: ['Бюджет на разработку','Build budget',59000,0,1000000,1,'₽'],
-    ads: ['Реклама в месяц','Monthly advertising',0,0,200000,1,'₽'],
-    hosting: ['Содержание сайта в месяц','Monthly running costs',1000,0,100000,1,'₽'],
-    lost: ['Заказов в месяц теряется из-за сбоев','Orders lost to outages per month',4,0,300,1],
-    reduction: ['Какую долю заказов удастся сохранить','Estimated share of orders retained',50,0,100,1,'%'],
-    support: ['Поддержка в месяц','Monthly support',10000,0,100000,1,'₽']
+    transferShare: ['Доля переносов без ручного ввода','Transfers to automate',90,0,100,1,'%'],
   };
   const app = $('[data-calc]');
   const extra = $('.calc-more');
   const modes = Object.keys(scenarios);
   const model = {};
   const hourly = new Set();
-  const isWork = key => key==='automation' || key==='integration';
+  const optional = key => key==='salary' || key==='rate';
+  const isWork = key => key!=='support' && key!=='servers';
   function inputs(key) {
+    if (!isWork(key)) return [[],[]];
     const [, , , basic, more] = scenarios[key];
     if (!hourly.has(key)) return [basic, more];
-    return [[basic[0],basic[1],'rate'], [...more.filter(k=>k!=='dayLength'),'setup','period']];
+    return [basic, ['days','rate']];
   }
+
   function defaults(key) {
-    const values = scenarios[key].slice(3).flat();
-    if (isWork(key)) values.push('rate','setup','period');
-    return Object.fromEntries(values.map(k => [k,fields[k][2]]));
+    if(key==='servers')return {task:'backup'};
+    if(key==='support')return {owner:'self',hours:2,saved:{}};
+    const values=[...scenarios[key].slice(3).flat(),'rate'];
+    return Object.fromEntries(values.map(k=>[k,fields[k][2]]));
   }
   modes.forEach(key => { model[key] = defaults(key); });
   const requested = new URLSearchParams(location.search).get('mode');
-  let mode = modes.includes(requested) ? requested : modes[0];
+  let mode = modes.includes(requested) ? requested : 'support';
   let summary = '', timer;
-  function emit(action) {
-    window.dispatchEvent(new CustomEvent('pt:calculator', {detail:{action,mode}}));
+  function emit(action, option) {
+    window.dispatchEvent(new CustomEvent('pt:calculator', {detail:{action,mode,...option}}));
   }
   function field(key) {
-    const [ru, eng, , min, max, step, unit, englishUnit] = fields[key];
-    const label = t(ru,eng), suffix = en() && englishUnit ? englishUnit : unit;
+    const [ru, eng, , min, max, step, suffix] = fields[key];
+    const label = t(ru,eng);
     const div = el('div','calc-field'), row = el('div','calc-row');
     const box = el('div','calc-input'), title = el('label','',label);
-    const input = el('input','ym-disable-keys'), slider = el('input','calc-range ym-disable-keys');
+    const input = el('input','ym-disable-keys');
+    const slider = el('input','calc-range ym-disable-keys');
     title.htmlFor = 'calc-' + key;
     input.id = title.htmlFor;
     for (const control of [input,slider]) {
-      Object.assign(control,{type:control === input ? 'number' : 'range', min, max, step, value:model[mode][key]});
+      Object.assign(control,{type:control === input ? 'number' : 'range', min, max, step, value:model[mode][key] ?? min});
       control.setAttribute('aria-label',label + (suffix ? ' (' + suffix + ')' : ''));
     }
-    input.required = true;
+    input.required = !optional(key);
+    const empty = 0;
+    const inputValue = () => !input.required && model[mode][key]===empty ? '' : model[mode][key];
+    input.value = inputValue();
     input.title = t('Диапазон ','Range ') + num(min) + '–' + num(max) + t(', шаг ', ', step ') + num(step);
     input.inputMode = step < 1 ? 'decimal' : 'numeric';
     input.autocomplete = 'off';
     function paint() {
+      slider.value = model[mode][key];
       slider.style.setProperty('--part',(slider.valueAsNumber-min)*100/(max-min)+'%');
     }
     function edit(event) {
+      $('#calc-status').textContent = '';
       if (event.target === slider) input.value = slider.value;
       if (!input.validity.valid) { render(); return; }
-      const n = input.valueAsNumber;
+      const n = input.value === '' ? empty : input.valueAsNumber;
       const changed = model[mode][key] !== n;
       model[mode][key] = n;
-      slider.value = n;
       paint();
       if (render() && changed) emit('use');
     }
@@ -101,16 +115,57 @@
     input.addEventListener('keydown', e => { if (e.key==='Enter') input.blur(); });
     input.addEventListener('blur', () => {
       if (input.validity.valid) return;
-      input.value = model[mode][key];
+      input.value = inputValue();
       render();
       status(t('Возвращено предыдущее значение','Previous value restored'));
     });
     box.append(input);
     if (suffix) box.append(el('span','',suffix));
     row.append(title,box);
-    div.append(row,slider);
+    div.append(row);
+    div.append(slider);
     paint();
     return div;
+  }
+  function showChoices() {
+    const list=el('div','calc-choices');
+    list.setAttribute('role','group');
+    list.setAttribute('aria-labelledby','calc-question');
+    const v=model[mode], server=mode==='servers';
+    const group=server?'task':'owner';
+    for(const [id,pair] of Object.entries(server?tasks:owners)){
+      const btn=el('button','calc-choice',labelOf(pair));
+      btn.dataset[group]=id;
+      btn.type='button';
+      btn.setAttribute('aria-pressed',String(id===v[group]));
+      btn.addEventListener('click',()=>{
+        if(id===v[group])return;
+        if(!server){
+          if(owners[v.owner][2])v.saved[v.owner]=v.hours;
+          v.hours=v.saved[id]??pair[2]??0;
+        }
+        v[group]=id;
+        for (const b of list.children)b.setAttribute('aria-pressed',String(b===btn));
+        $('#calc-status').textContent='';
+        if(!server) updateOwner();
+        render();
+        emit(group,{[group]:id});
+        emit('use');
+      });
+      list.append(btn);
+    }
+    const detail=el('div','team-detail');
+    $('#calc-fields').replaceChildren(list,detail);
+    function updateOwner(){
+      const hours=owners[v.owner][2];
+      if(hours){
+        const h=field('hours');
+        h.querySelector('label').textContent=t('Сколько часов в неделю уходит на эти задачи?','Hours spent on these tasks per week');
+        detail.replaceChildren(h);
+      }else detail.replaceChildren();
+      $('#calc-privacy').textContent='';
+    }
+    if(!server)updateOwner();
   }
   // Paint only the visible figure. The real text stays current for copying and screen readers.
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -243,7 +298,7 @@
       draw(start);
     } catch { stopMotion(); } // Canvas may be disabled. Keep the native result visible.
   }
-  function displayFigure(figure, unit, label) {
+  function displayFigure(figure, unit, prefix) {
     const previous = total.textContent;
     const changed = figure!==previous;
     const animate = changed && !motion.matches && !document.hidden &&
@@ -254,16 +309,13 @@
     const before = target && lettering(target);
     if (changed) {
       total.replaceChildren(el('span','',figure));
-      total.style.fontSize = figure.length>4 ? Math.min(15,85/figure.length)+'cqw' : '';
+      const width = isWork(mode) ? 111 : 94;
+      total.style.fontSize = figure.length>4 ? Math.min(15,width/figure.length)+'cqw' : '';
       compact.replaceChildren(el('span','',figure));
       if (previous) lastEdit = now;
     }
-    if (figure==='—' || mode==='site') preview.replaceChildren(compact,' '+unit);
-    else {
-      const monthly = el('span','calc-month');
-      monthly.append(compact,t('/мес.','/mo'));
-      preview.replaceChildren(label+' · ',monthly);
-    }
+    $('#calc-from').textContent=prefix;
+    preview.replaceChildren(prefix,compact,' '+unit);
     if (!animate) return;
     if (rapid) {
       // Keep the live amount readable while dragging. Only settle the final value.
@@ -273,105 +325,210 @@
       },120);
     } else if (target) assemble(target,previous,before);
   }
-  function dial(figure, unit, percent, share) {
-    const part = Math.max(0, Math.min(100, percent));
+  function dial(figure, unit, percent, share, prefix = '') {
+    // Price estimates have no percentage scale.
+    const part = percent==null ? 100 : Math.max(0, Math.min(100, percent));
     const a = Math.PI * part / 100;
     $('#calc-progress').setAttribute('stroke-dasharray',part+' 101');
     $('#calc-point').setAttribute('cx',180-133*Math.cos(a));
     $('#calc-point').setAttribute('cy',176-133*Math.sin(a));
     $('#calc-unit').textContent = unit;
-    const label = isWork(mode) && !hourly.has(mode) ? t('Стоимость времени','Time value') : t('Итог','Balance');
-    displayFigure(figure,unit,label);
+    displayFigure(figure,unit,prefix);
     $('#calc-share').textContent = share;
+  }
+  // Only predefined choices may enter the draft. Never pass an estimate or a customer's spending.
+  const contact = $('[data-calc-contact]');
+  function setDraft(message) {
+    const link = new URL(contact.href);
+    link.searchParams.set('text',t('Здравствуйте! ','Hello! ')+message);
+    contact.href = link.href;
+  }
+  // Server work is scoped per task. No billing or time assumptions.
+  const tasks = {
+    backup: [
+      'Резервные копии и мониторинг','Backups and monitoring',
+      'Узнавайте о сбоях без ручных проверок','Get alerts without manual checks',
+      'Настроим копирование по расписанию и оповещения о сбоях. Согласуем, что сохранять и кто будет получать уведомления.',
+      'We’ll schedule backups and set up alerts. Together we’ll decide what to back up and who should receive notifications.',
+      'Проверим, что из копии можно восстановить данные, а тестовое оповещение приходит.',
+      'We’ll verify that the data can be restored and the test alert is delivered.',
+      'M17 44a12 12 0 0 1-3-23A18 18 0 0 1 49 24a11 11 0 0 1-1 21M22 35l10-10 10 10M32 25v29'
+    ],
+    recovery: [
+      'Сайт или сервис не открывается','Site or service is down',
+      'Вернуть сервис в работу','Restore the service',
+      'Выясним, что произошло, проверим доступные копии и согласуем порядок восстановления. Сообщите, когда заметили сбой и что перестало работать.',
+      'We’ll investigate the outage, review available backups and agree on a recovery plan. Tell us when you noticed the issue and what stopped working.',
+      'Проверим вместе с вами ключевое действие, например вход в систему или отправку формы.',
+      'We’ll check a key action with you, such as signing in or submitting a form.',
+      'M8 28A24 24 0 1 1 12 46M8 12v16h16M32 18v15l11 6'
+    ],
+    move: [
+      'Перенести сайт на другой сервер','Move a site to another server',
+      'Переехать на новый сервер','Move to a new server',
+      'Проверим, где хранятся файлы сайта и база данных. Согласуем время переезда, подготовим новое окружение и перенесём данные.',
+      'We’ll locate your files and database, agree on a migration window, prepare the new environment and transfer the data.',
+      'После переключения домена сверим данные, откроем важные страницы и проверим форму заявки.',
+      'Once the domain is switched, we’ll check the data, key pages and enquiry form.',
+      'M6 17h18v30H6zM40 17h18v30H40zM14 32h36m-7-7 7 7-7 7'
+    ],
+    setup: [
+      'Настроить сервер, n8n или LibreChat','Set up a server, n8n or LibreChat',
+      'Запустить свой сервис','Launch your own service',
+      'Поможем подобрать сервер и настроим доступ по защищённому адресу. Если нужен n8n или LibreChat, установим выбранный сервис.',
+      'We’ll help you choose a server and configure secure access. If you need n8n or LibreChat, we’ll install the service you choose.',
+      'Проверим, что сервис открывается по вашему адресу. Передадим описание настроек. Доступы останутся у вас.',
+      'We’ll check the service at your address and hand over setup notes. You retain access.',
+      'M8 9h48v19H8zM8 36h48v19H8zM16 18h3m-3 27h3m18-27h10M37 45h10'
+    ]
+  };
+  function renderServers(v,rows) {
+    const task=tasks[v.task];
+    const title=t(task[2],task[3]), description=t(task[4],task[5]), check=t(task[6],task[7]);
+    stopMotion();
+    total.replaceChildren();
+    $('#calc-unit').textContent='';
+    $('.calc-amount').hidden=true;
+    $('#calc-unit').hidden=true;
+    $('#team-icon').hidden=false;
+    $('#team-icon path').setAttribute('d',task[8]);
+    $('#calc-caption').textContent=t('Разовая задача','One-off task');
+    $('#calc-overview').textContent=title;
+    $('#calc-care').replaceChildren(el('p','',description));
+    $('#calc-privacy').textContent=t('Стоимость согласуем до начала работ. Пароли в сообщение не добавляйте.','We’ll agree the price before work starts. Keep passwords out of your message.');
+    preview.textContent=title;
+    const label=labelOf(task);
+    setDraft(t('Хочу обсудить работы по серверу. ','I’d like to discuss a server task. ')+label+'. '+t('С чего начать и сколько это стоит?','How do we get started and what would it cost?'));
+    rows.push(description);
+    return {lines:[label],note:check};
+  }
+  function renderCare(v, rows) {
+    const kind = v.owner;
+    const message = {
+      self: [
+        t('Время для клиентов','Time for your customers'),
+        t('Вы присылаете новый прайс и фотографии. Пока вы обсуждаете заказ с клиентом, мы обновляем сайт и проверяем форму заявки.','Send us new prices and photos. We update the site and check the enquiry form so you can focus on customers.'),
+        t('Хочу передать вам обновления сайта и проверку форм. Сколько будет стоить сопровождение?','Could you quote for website updates and form checks?')
+      ],
+      developer: [
+        t('Больше времени на новые функции','More time to build new features'),
+        t('Мы возьмём на себя резервные копии, проверку форм и мелкие правки. Разработчик сможет заняться, например, личным кабинетом для клиентов.','We can handle backups, form checks and small edits. Your developer can focus on building a customer portal, for example.'),
+        t('Хотим разгрузить разработчика. Какие задачи по сайту можно передать и сколько это будет стоить?','We want to free up our developer. What website tasks can you cover and at what cost?')
+      ],
+      colleague: [
+        t('Меньше перерывов в основной работе','Fewer interruptions for your team'),
+        t('Менеджер присылает изменения одним сообщением и возвращается к заказам. Мы меняем цены и описания, проверяем страницы и сообщаем, когда всё готово.','Your colleague sends the changes in one message and gets back to orders. We update prices and descriptions, check the pages and report back.'),
+        t('Сотрудник совмещает работу с поддержкой сайта. Что можно передать вам и сколько это будет стоить?','A colleague looks after the site alongside other work. What could you take on and how much would it cost?')
+      ],
+      contractor: [
+        t('Один чат для всех задач по сайту','One team that knows your site'),
+        t('История работ остаётся у одной команды. Вам не нужно каждый раз искать исполнителя и объяснять, как устроен сайт.','No need to find someone new for every edit. Send tasks in one chat. We log each request and report back.'),
+        t('Хотим передать сайт одной команде. Как устроена поддержка и сколько она стоит?','We want one team to manage our site. How does support work and what does it cost?')
+      ],
+      none: [
+        t('За сайтом следят, даже когда правок нет','Routine care between updates'),
+        t('Проверяем, открывается ли сайт и работают ли формы. Настраиваем резервное копирование и проверяем, что сайт можно восстановить.','We monitor availability and check forms. We set up backups and verify that the site can be restored.'),
+        t('Сейчас сайтом никто регулярно не занимается. С чего лучше начать и сколько стоит сопровождение?','No one maintains our site regularly. Where should we start and what does support cost?')
+      ]
+    }[kind];
+    const timed=!!owners[kind][2];
+    $('.calc-amount').hidden=!timed;
+    $('#calc-unit').hidden=!timed;
+    $('#team-icon').hidden=timed;
+    $('#calc-caption').textContent=timed?t('Может освободиться','Potential time saved'):t('Как поможем','How we can help');
+    const who=labelOf(owners[kind]);
+    const lines=[who];
+    if(timed){
+      const amount=duration(v.hours*240);
+      const unit=t('за 4 недели','in 4 weeks');
+      dial(amount,unit,null,'');
+      $('#calc-privacy').textContent=t('Пример расчёта · ','Example · ')+duration(v.hours*60)+t(' в неделю × 4 = ',' a week × 4 = ')+amount;
+      preview.replaceChildren(t('Пример · ','Example · '),compact,' '+unit);
+      lines.push(duration(v.hours*60)+t(' в неделю',' per week'),amount+' '+unit);
+    }else{
+      stopMotion();
+      total.replaceChildren();
+      $('#calc-unit').textContent='';
+      preview.textContent=kind==='none'?t('Регулярная проверка','Regular checks'):t('Одна команда','One team');
+      $('#team-icon path').setAttribute('d',kind==='none'?'M32 5 10 14v15q0 17 22 30 22-13 22-30V14z M21 31l8 8 15-17':'M12 9h30a7 7 0 0 1 7 7v17a7 7 0 0 1-7 7H25L12 50V40a7 7 0 0 1-7-7V16a7 7 0 0 1 7-7z M18 21h18m-18 7h12 M54 23q5 1 5 7v14q0 6-7 6v8L41 50H30');
+    }
+    $('#calc-overview').textContent=message[0];
+    const explain = {
+      self:t('Учитывайте только те задачи, которые готовы передать. Время на согласование остаётся за вами.','The estimate only includes the tasks you are ready to hand over.'),
+      developer:t('Для сравнения учтите только затраты на те же задачи по сайту. Сопровождение на нашем хостинге — от 10 000 ₽ в месяц.','Compare only the cost of the same tasks. Support on our hosting starts at ₽10,000 a month.'),
+      colleague:t('Заранее согласуем объём правок и то, как передавать задачи.','We’ll agree how to send requests and what edits are covered.'),
+      contractor:t('Если что-то срочно, пишите в тот же чат. Порядок работы с такими запросами согласуем заранее.','For urgent requests, use the same chat. We’ll agree how to handle these requests up front.'),
+      none:t('В ежемесячном отчёте покажем, что проверили, что исправили и что стоит сделать дальше.','The monthly report covers checks, fixes and recommended next steps.')
+    }[kind];
+    $('#calc-care').replaceChildren(el('p','',message[1]));
+    rows.push(message[0],message[1]);
+    setDraft(message[2]);
+    return {lines,note:explain};
   }
   function render() {
     const v = model[mode], rows = [];
     const metrics = $('#calc-metrics');
     metrics.replaceChildren();
     summary = '';
-    if (app.querySelector('input:invalid')) {
+    const invalid=!!app.querySelector('input:invalid');
+    if(mode==='support'){
+      $('#calc-overview').hidden=invalid;
+      $('#calc-care').hidden=invalid;
+    }
+    if (invalid) {
+      if(mode==='support')$('#calc-privacy').textContent='';
       dial('—',t('Проверьте ввод','Check input'),0,'');
       const bad = app.querySelector('input:invalid');
       $('#calc-note').textContent = t('Допустимые значения от ','Allowed range from ')+bad.min+t(' до ',' to ')+bad.max+t(', шаг ',', step ')+num(+bad.step);
       return false;
     }
-    function row(name, value, negative) {
+    function row(name, value) {
       rows.push(name+' — '+value);
       const group = el('div');
-      group.append(el('dt','',name),el('dd',negative?'negative':'',value));
+      group.append(el('dt','',name),el('dd','',value));
       metrics.append(group);
     }
-    const balance = (net,oneOff) => {
-      const total = net*v.period-oneOff;
-      row(t('Итог за ','Balance over ')+months(v.period),rub(total),total<0);
-    };
-    const term = (cost, net) => {
-      if (!cost) return t('Нет вложений','No setup cost');
-      if (net<=0) return t('Не окупается','No payback');
-      const n = Math.ceil(cost*10/net)/10;
-      return n>9999 ? t('Более 9 999 мес.','Over 9,999 mo') : months(n);
-    };
-    let note;
-    if (mode==='site') {
-      const net = v.orders*v.margin-v.ads-v.hosting;
-      const progress = v.build ? 100*net*v.period/v.build : 0;
-      const payback = term(v.build,net);
-      const time = v.build && net>0;
-      dial(time ? payback.split(/ (?:мес\.|mo)$/)[0] : '—', time ? t('мес. до окупаемости','months to payback') : payback,progress,
-        v.build ? t('За ','Over ')+months(v.period)+' · '+num(Math.min(100,Math.max(0,progress)),0)+'%' : '');
-      row(t('Прибыль с новых заказов','Profit from new orders'),rub(v.orders*v.margin));
-      row(t('Реклама и сайт в месяц','Ads and running costs'),rub(v.ads+v.hosting));
-      row(t('Останется в месяц','Monthly balance'),rub(net),net<0);
-      balance(net,v.build);
-      note=t('Берите только дополнительные заказы. Из суммы заказа вычтите себестоимость и доставку. Реклама и содержание сайта учитываются отдельно.',
-        'Count additional orders only. Deduct fulfilment and shipping costs from each sale. Ads and running costs are counted separately.');
-    } else if (mode==='support') {
-      const losses = v.lost*v.margin;
-      const avoided = losses*v.reduction/100;
-      const net = avoided-v.support;
-      dial(rub(net),t('в месяц','per month'),losses ? v.reduction : 0,
-        (losses ? v.reduction : 0)+t('% потерь','% of losses'));
-      row(t('Потери за месяц','Monthly losses'),rub(losses));
-      row(t('Можно сохранить','Potential recovery'),rub(avoided));
-      row(t('Поддержка в месяц','Monthly support'),rub(v.support));
-      balance(net,0);
-      note=t('Допустим, поддержка поможет сохранить '+v.reduction+'% потерянных заказов. Если клиент просто оплатил позже, исключите этот заказ.',
-        'Assumes support saves '+v.reduction+'% of lost orders. Exclude customers who paid later.');
-    } else {
-      const byHour = hourly.has(mode);
-      const time = (v.qty ?? v.moves)*(v.time ?? v.minutes)*v.days/60;
-      const percent = v.coverage ?? v.transferShare;
-      const saved = time*percent/100;
-      const rate = byHour ? v.rate : v.salary/(v.days*v.dayLength);
-      const value = saved*rate, net = Math.round((value-v.fee)*100)/100;
-      const amount = byHour ? net : value;
-      $('#calc-caption').textContent = byHour ? (net<0 ? t('Расходы выше экономии','Costs exceed savings') : t('Экономия после подписки','Net savings')) :
-        t('Стоимость времени','Value of time saved');
-      dial(rub(amount),t('в месяц','per month'),time ? percent : 0,
-        (time ? percent : 0)+t('% времени','% of time'));
-      row(t('Вручную за месяц','Manual work per month'),hours(time));
-      row(t('Освободится','Time freed'),hours(saved));
-      if (byHour) row(t('До вычета подписки','Before subscription'),rub(value));
-      row(t('Подписка в месяц','Monthly subscription'),rub(v.fee));
-      if (byHour) {
-        if (v.setup) row(t('Срок окупаемости','Payback period'),term(v.setup,net));
-        balance(net,v.setup);
+    let note,lines;
+    if(mode==='servers'){
+      ({lines,note}=renderServers(v,rows));
+    }else if(mode==='support'){
+      ({lines,note}=renderCare(v,rows));
+    }else{
+      lines=inputs(mode).flat().filter(k=>!optional(k)||v[k]).map(k=>labelOf(fields[k])+' — '+num(v[k])+' '+(fields[k][6]||''));
+      const days=v.days;
+      const ai=mode==='ai',transfer=mode==='integration';
+      const tasks=days*(ai?v.calls:transfer?v.moves:v.qty);
+      const before=tasks*(ai?v.listen:transfer?v.minutes:v.time);
+      const count=transfer?Math.floor(tasks*v.transferShare/100):0;
+      const after=ai?tasks*v.review:transfer?(tasks-count)*v.minutes:before*(100-v.coverage)/100;
+      const saved=ai?Math.max(0,before-after):transfer?count*v.minutes:before*v.coverage/100;
+      const percent=before?Math.round(saved*100/before):0;
+      const share=transfer?(tasks?Math.round(count*100/tasks):0):percent;
+      dial(transfer?num(count):duration(saved),transfer?t('переносов в месяц','transfers a month'):t('в месяц','per month'),share,share+'%'+t(transfer?' переносов':' времени',transfer?' of transfers':' of time'));
+      if(transfer){
+        row(t('Вручную сейчас','Manual transfers now'),num(tasks));
+        row(t('Останется вручную','Remaining manual transfers'),num(tasks-count));
+        row(t('Освободится за месяц','Time freed per month'),duration(saved));
+        note=t('Рабочих дней в примере — '+days+'. Заявки с сайта попадают в CRM. Менеджер проверяет исключения и связывается с клиентами.','Over '+days+' workdays. Website enquiries go straight to the CRM. The team reviews exceptions and contacts customers.');
+      }else{
+        row(t('Вручную за месяц','Manual work per month'),duration(before));
+        row(ai?t('Проверка отчётов ИИ','Checking AI reports'):t('После автоматизации','After automation'),duration(saved>=1 && after>=1 ? Math.round(before)-Math.round(saved) : after));
+        row(t('Освободится за день','Time freed per day'),duration(saved/days));
+        note=t('Рабочих дней в примере — '+days+'. ','Based on '+days+' workdays. ')+(ai
+          ?t('ИИ готовит разбор по вашим критериям. Сотрудник сверяет выводы с записью и принимает решение.','AI prepares a review using your criteria. A person checks the recording and makes the final decision.')
+          :t('Например, система сама собирает отчёт. Сотруднику остаётся проверить цифры и обсудить их с командой.','For example, the system compiles a report. Your team checks the numbers and discusses the findings.'));
       }
-      const assumption = t('Расчёт на '+v.days+' раб. дн. Допустим, освободится '+percent+'% времени. ',
-        'Assumes '+v.days+' workdays and '+percent+'% less time. ');
-      note=assumption+(byHour ?
-        t('Экономия возможна, если вы перестанете оплачивать эти часы.','Savings require a corresponding reduction in paid hours.') :
-        t('При окладе расходы на зарплату останутся прежними. Освободится время для других задач.','With a fixed salary, payroll is unchanged. This time is available for other work.'));
-      if (!byHour && time>v.days*v.dayLength) note+=t(' Для такого объёма нужны несколько сотрудников с одинаковым окладом.',' This workload assumes multiple employees on the same salary.');
+      if(!saved)note=t('В этом примере время не высвобождается. ','This example saves no time. ')+note;
+      const rate=ai?0:hourly.has(mode)?v.rate:v.salary/(days*v.dayLength);
+      if(rate){
+        row(t('Стоимость этого времени','Value of this time'),rub(Math.round(saved/60*rate)));
+        if(!hourly.has(mode))note+=t(' При фиксированном окладе зарплата не меняется.',' A fixed salary stays the same.');
+      }
     }
-    $('#calc-note').textContent = note;
-    const lines = inputs(mode).flat().map(k => {
-      const n = v[k];
-      const f=fields[k];
-      return t(f[0],f[1])+' — '+num(n)+' '+(en() && f[7] || f[6] || '');
-    });
-    summary = ['PTH · '+$('.calc-tab[aria-pressed=true]').textContent,t('Предварительная оценка','Illustrative estimate'),
-      ...lines,'',$('#calc-total').textContent+' '+$('#calc-unit').textContent,...rows,note].join('\n');
+    $('#calc-note').textContent=note;
+    const figure=$('#calc-total').textContent;
+    summary=['PTH · '+$('.calc-tab[aria-pressed=true]').textContent,...lines,
+      ...(figure&&mode!=='support'?[$('#calc-caption').textContent+' — '+figure+' '+$('#calc-unit').textContent]:[]),...rows,note].join('\n');
     return true;
   }
   function status(msg) {
@@ -380,19 +537,32 @@
     timer = setTimeout(()=> { $('#calc-status').textContent=''; },3000);
   }
   function show() {
-    const [service,ru,eng] = scenarios[mode];
-    const [basic,more] = inputs(mode);
-    app.dataset.calc = mode;
+    const [service,ru,eng]=scenarios[mode];
+    const [basic,more]=inputs(mode);
+    app.dataset.calc=mode;
+    delete app.dataset.owner;
+    $('#calc-status').textContent='';
     app.querySelectorAll('.calc-tab').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
-    $('#calc-question').textContent = t(ru,eng);
-    $('#calc-caption').textContent = mode==='site' ? t('Окупаемость сайта','Website payback') :
-      mode==='support' ? t('После оплаты поддержки','After support costs') : '';
-    $('#calc-extra-title').textContent = mode==='site' ? t('Реклама и расходы','Ads and expenses') :
-      mode==='support' ? t('Доля сохранённых заказов и период','Orders retained and period') : t('Уточнить расчёт','Adjust assumptions');
-    $('#calc-pay').hidden = !isWork(mode);
-    $('#calc-hourly').checked = hourly.has(mode);
-    $('#calc-fields').replaceChildren(...basic.map(field));
+    $('#calc-question').textContent=t(ru,eng);
+    const work=isWork(mode);
+    $('#calc-overview').hidden=work;
+    $('#calc-care').hidden=work;
+    $('#calc-metrics').hidden=!work;
+    $('#team-icon').hidden=true;
+    $('.calc-amount').hidden=false;
+    $('#calc-unit').hidden=false;
+    $('#calc-pay').hidden=!work||mode==='ai';
+    extra.hidden=!work;
+    $('#calc-hourly').checked=hourly.has(mode);
     $('#calc-extra').replaceChildren(...more.map(field));
+    $('#calc-privacy').textContent=t('Это пример. Поставьте свои значения, они останутся в браузере.','These are examples. Your own figures stay in your browser.');
+    contact.firstChild.textContent=(work||mode==='servers'?t('Обсудить задачу','Discuss this task'):t('Узнать стоимость сопровождения','Get a support quote'))+' ';
+    if(work){
+      $('#calc-caption').textContent=mode==='integration'?t('Можно передать системе','Transfers to automate'):t('Может освободиться','Potential time saved');
+      $('#calc-extra-title').textContent=mode==='ai'?t('Рабочий график','Work schedule'):t('Рабочий график и оплата','Work schedule and pay');
+      $('#calc-fields').replaceChildren(...basic.map(field));
+      setDraft({automation:t('Хочу обсудить автоматизацию рутинных задач.','I would like to automate routine tasks.'),integration:t('Хочу обсудить передачу данных между системами.','I would like to connect our systems.'),ai:t('Хочу обсудить разбор звонков с помощью ИИ.','I would like to discuss AI call reviews.')}[mode]);
+    }else showChoices();
     $('#calc-service').href=(en()?'/en/':'/')+service;
     $('#calc-service').textContent=t('Об услуге →','View service →');
     for (const link of document.querySelectorAll('[data-lang]')) {
@@ -426,7 +596,7 @@
     hourly.delete(mode);
     model[mode]=defaults(mode);
     show();
-    status(t('Пример восстановлен','Example restored'));
+    status(isWork(mode) ? t('Пример восстановлен','Example restored') : t('Выбор сброшен','Selection reset'));
   });
   $('.calc-copy').addEventListener('click',async()=>{
     if (!summary) return;
@@ -439,6 +609,17 @@
     }
   });
   document.addEventListener('pt:lang',show);
+  // Keep the decorative strands idle below the fold or in a background tab.
+  const wave = $('.team-wave');
+  let onscreen=false;
+  function playWave() {
+    wave.classList.toggle('is-active',onscreen && !document.hidden && !motion.matches);
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(([entry])=>{ onscreen=entry.isIntersecting; playWave(); }).observe(wave);
+    document.addEventListener('visibilitychange',playWave);
+    motion.addEventListener('change',playWave);
+  }
   show();
   app.hidden=false;
 })();

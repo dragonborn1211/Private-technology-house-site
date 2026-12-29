@@ -222,7 +222,7 @@
   // «Два формата» со ссылками на направления, в каталоге — шаги подключения; на телефоне и
   // средних ширинах так бывает), она прячется, пока их не прокрутят. На телефоне она есть только на первом экране:
   // ниже свёрнутый пульт ложился поверх карточек всех секций.
-  var guard = hero ? Array.prototype.slice.call(hero.querySelectorAll('[data-obj], .hero-act .btn, .hero-act .lnk, .trust, .sv-fmt, .sv-step, .sv-hcta, .sv-price-example, .sv-h1, .lead')) : [];
+  var guard = hero ? Array.prototype.slice.call(hero.querySelectorAll('[data-obj], .hero-act .btn, .hero-act .lnk, .trust, .sv-fmt, .sv-step, .sv-hcta, .sv-price-example, .calc-entry, .sv-h1, .lead')) : [];
   // Пока боковое поле 5vw уже правого края кнопки (18 + 44), она накрывает следующую секцию.
   var narrowGutter = window.matchMedia ? window.matchMedia('(max-width: 1239px)') : null;
   // Места кнопки и границы первого экрана — в переменных, в координатах документа (TASK-perf.md, 3.3): раньше каждый кадр

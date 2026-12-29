@@ -147,6 +147,8 @@
     if (started || !allowed) return;
     if (PAGE === 'calculator' && location.origin !== 'https://privatechouse.ru') return;
     started = true;
+    // Запоминаем вкладку входа после согласия, до возможного переключения в ожидании init.
+    calcEvent('open', calcMode());
     if (YM_ID) showYandexQuality();
     var go = function () {
       if (!allowed) return;
@@ -160,29 +162,43 @@
       // Внешние ссылки могут включать телефон, имя и текст черновика. Передаём только тип канала.
       window.ym(YM_ID, 'init', { clickmap: PAGE !== 'calculator', trackLinks: false, accurateTrackBounce: true, webvisor: PAGE !== 'calculator' });
       initialized = true;
-      calcEvent('open', calcMode());
-      var p = pend; pend = []; p.forEach(function (g) { sendGoal(g[0], g[1]); });
+      var p = pend; pend = []; p.forEach(function (g) { sendMeasurement(g[0], g[1]); });
     };
     if (window.requestIdleCallback) window.requestIdleCallback(go, { timeout: 3000 }); else setTimeout(go, 200);
   }
   // цель до кода счётчика (он ставится в простое) — в очередь, после init; до «Принять» — никуда
   var pend = [], initialized = false;
-  function sendGoal(id, params) {
+  function sendMeasurement(id, params) {
+    if (id === 'params') { window.ym(YM_ID, 'params', params); return; }
     window.ym(YM_ID, 'reachGoal', id, params);
     if (id.indexOf('calc_') === 0 && location.origin === 'https://privatechouse.ru' && typeof window.gtag === 'function') {
       var ctx = params.context;
       window.gtag('event', id, {
         send_to: 'G-X8628L9LKZ', calc_mode: ctx.mode, service: ctx.service,
-        page_path: ctx.page, page_language: ctx.language, source_block: ctx.block
+        page_path: ctx.page, page_language: ctx.language, source_block: ctx.block, service_format: ctx.format
       });
     }
   }
   // Открытие страницы и первое изменение данных в каждом сценарии. Значения и результат остаются в браузере.
-  var calcServices = { automation: 'automation', integration: 'bitrix24', site: 'sites', support: 'care' };
+  var calcServices = { automation: 'automation', integration: 'bitrix24', ai: 'ai', support: 'care', servers: 'servers' };
+  var calcChoices = {
+    support: { key: 'owner', values: ['self','developer','colleague','contractor','none'] },
+    servers: { key: 'task', values: ['backup','recovery','move','setup'] }
+  };
   var calcSeen = {};
   function calcMode() {
     var app = PAGE === 'calculator' && document.querySelector('[data-calc]:not([hidden])');
     return app ? app.dataset.calc : '';
+  }
+  function calcContext(mode, block, withChoice) {
+    var context = { mode: mode, service: calcServices[mode], format: mode === 'servers' ? 'разово' : 'подписка', block: block };
+    var choice = calcChoices[mode];
+    if (withChoice && choice) {
+      var selected = document.querySelector('[data-calc="' + mode + '"] [data-' + choice.key + '][aria-pressed="true"]');
+      var value = selected && selected.dataset[choice.key];
+      if (choice.values.indexOf(value) !== -1) context[choice.key] = value;
+    }
+    return context;
   }
   function calcEvent(action, mode, source) {
     if (!allowed || !Object.prototype.hasOwnProperty.call(calcServices, mode)) return;
@@ -191,14 +207,27 @@
       if (calcSeen[once]) return;
       calcSeen[once] = true;
     }
-    goal('calc_' + action, {context: {
-      mode: mode, service: calcServices[mode], block: action === 'entry' ? source : 'calculator'
-    }});
+    var context = calcContext(mode, action === 'entry' ? source : 'calculator', /^(use|copy|contact)$/.test(action));
+    if (action === 'contact') context.channel = source;
+    goal('calc_' + action, { context: context });
   }
   window.addEventListener('pt:calculator', function (e) {
     var d = e.detail;
-    if (d && d.mode === calcMode() && /^(mode|use|copy)$/.test(d.action)) calcEvent(d.action, d.mode);
+    if (!allowed || !YM_ID || !d || d.mode !== calcMode()) return;
+    if (/^(mode|use|copy)$/.test(d.action)) { calcEvent(d.action, d.mode); return; }
+    // Только явный выбор из списка, без ввода пользователя и без повторных достижений calc_use.
+    var choice = calcChoices[d.mode];
+    if (!choice || choice.key !== d.action) return;
+    var value = calcContext(d.mode, 'calculator', true)[choice.key];
+    if (!value || value !== d[choice.key]) return;
+    var params = {};
+    params['calc_' + choice.key] = value;
+    measure('params', params);
   });
+  function measure(id, params) {
+    if (initialized) sendMeasurement(id, params);
+    else pend.push([id, params]);
+  }
   function goal(id, params) {
     if (!allowed || !YM_ID) return;
     params = params || {};
@@ -208,8 +237,7 @@
       params.context.page = (de.lang === 'en' ? '/en' : '') + PAGE_PATH.replace(/^\/en\//, '/');
     }
     params.context.language = de.lang === 'en' ? 'en' : 'ru';
-    if (initialized) sendGoal(id, params);
-    else pend.push([id, params]);
+    measure(id, params);
   }
   // формат услуги — по модулю / блоку (страница услуг, «Как работаем», главная) или по адресу ссылки
   var FMT = { sites: 'разово', apps: 'разово', servers: 'разово', projects: 'разово', 'p-sites': 'разово', 'p-servers': 'разово',
@@ -252,17 +280,25 @@
   function track(el, place) {
     var href = el.getAttribute('href') || '', channel = channelOf(el);
     var btn = channel ? channel[1] : nameOf(el), fmt = fmtOf(el, href);
-    var p1 = {}, p2 = {}, p3 = {};
-    p3[btn] = place + ' · ' + PAGE; p2[fmt] = p3; p1['Нажатия'] = p2;
     var serviceBlock = el.closest('#sites, #apps, #servers, #care, #automation, #integrations, #ai');
     var service = serviceBlock ? serviceBlock.id : SERVICE;
-    var mode = el.dataset.calcEntry || (el.hasAttribute('data-calc-contact') ? calcMode() : '');
-    if (Object.prototype.hasOwnProperty.call(calcServices, mode)) {
-      service = calcServices[mode];
-      fmt = mode === 'site' ? 'разово' : 'подписка';
-      calcEvent(channel ? 'contact' : 'entry', mode, el.closest('[data-case]') ? 'case' : 'hero');
-    }
     var context = { service: service, format: fmt, block: place };
+    var entry = el.dataset.calcEntry || (el.dataset.calcNav ? 'support' : '');
+    var inside = el.closest('[data-calc]');
+    var mode = entry || (inside || channel ? calcMode() : '');
+    if (Object.prototype.hasOwnProperty.call(calcServices, mode)) {
+      if (entry) {
+        place = el.dataset.calcNav || (el.closest('[data-case]') ? 'case' : 'hero');
+        calcEvent('entry', mode, place);
+      } else if (inside) {
+        place = 'calculator';
+        if (channel && el.hasAttribute('data-calc-contact')) calcEvent('contact', mode, channel[0]);
+      }
+      context = calcContext(mode, place, !entry);
+      fmt = context.format;
+    }
+    var p1 = {}, p2 = {}, p3 = {};
+    p3[btn] = place + ' · ' + PAGE; p2[fmt] = p3; p1['Нажатия'] = p2;
     var activeCase = el.closest('[data-case]') || (el.closest('[data-cp-foot]') && document.querySelector('[data-case]:not([hidden])'));
     if (activeCase) context.case = activeCase.dataset.case.replace(/^case-/, '');
     if (channel) context.channel = channel[0];

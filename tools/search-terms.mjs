@@ -1,6 +1,6 @@
 // Short intent-specific phrases for Yandex. These do not replace visible headings or copy.
 const terms = {
-  '/calculator': ['калькулятор окупаемости сайта, расчёт окупаемости автоматизации, экономия времени', 'website payback calculator, automation ROI, time savings'],
+  '/calculator': ['разгрузить команду, экономия времени, автоматизация, поддержка сайта, настройка сервера', 'free up time, team automation, website support, server setup'],
   '/': ['сайты для бизнеса, интеграции CRM, автоматизация бизнеса', 'business websites, CRM integration, business automation'],
   '/services': ['услуги разработки, стоимость сайта, автоматизация по подписке', 'development services, website pricing, automation subscriptions'],
   '/sites': ['создание сайта для бизнеса, сайт-презентация, редизайн сайта', 'business website development, company websites, website redesign'],

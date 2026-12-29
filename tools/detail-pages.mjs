@@ -117,7 +117,7 @@ function specialtyPages(lang) {
         <p class="cp-svc"><a class="sv-go" href="${prefix}work/${work}">${esc(proof)}</a></p>
         <div class="case-end sv-mod glass fr">
           <section class="cp-sec"><h2 class="cp-lab">${esc(terms)}</h2><p>${esc(note)}</p></section>
-          <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>${related}
+          <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>${related}${slug==='ai-call-analysis'?'<a class="sv-go search-link" data-calc-entry="ai" href="'+prefix+'calculator?mode=ai">'+(lang==='en'?'How much time could AI save? →':'Сколько времени освободит ИИ? →')+'</a>':''}
             <a class="sv-go" href="#contact">${lang==='en'?'Discuss your project':'Обсудить проект'} ↓</a></div>
           <section class="cp-sec"><h2 class="cp-lab">${lang==='en'?'Questions':'Частые вопросы'}</h2>${questions}</section>
         </div>

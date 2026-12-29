@@ -437,7 +437,7 @@ for (const [w, h, tag, lang, rm] of [[1440, 900, 'd1440', 'ru'], [1280, 720, 'd1
     if (!m1.on || !m1.lock || !m1.inMenu || exp !== 'true') bad.push(`открытие: ${JSON.stringify(m1)}, aria-expanded ${exp}`);
     if (under !== 'hidden') bad.push('под открытым меню видна страница (светлое пятно)');
     if (m2.on || m2.lock || !back) bad.push(`Esc: меню ${m2.on ? 'открыто' : 'закрыто'}, фокус на кнопке ${back}`);
-    if (m3.on || mh !== ('services,cases,automations,process'+(blogInMenu?',/blog/':''))) bad.push(`пункт меню: меню ${m3.on ? 'открыто' : 'закрыто'}, пункты ведут на ${mh}`);
+    if (m3.on || mh !== ('services,calculator,cases,automations,process'+(blogInMenu?',/blog/':''))) bad.push(`пункт меню: меню ${m3.on ? 'открыто' : 'закрыто'}, пункты ведут на ${mh}`);
     if (m4.lang !== 'en') bad.push(`RU/EN в меню: lang=${m4.lang}`);
     if (bad.length) fail('меню на телефоне: ' + bad.join('; '));
     else console.log('  ✓ меню на телефоне: открывается, Esc закрывает и возвращает фокус, пункт ведёт к секции, RU/EN переключает язык');
@@ -779,7 +779,7 @@ const BASE = 'http://localhost:8097/';
 // переводы строк — к \n: в клоне на Windows (core.autocrlf) файлы приходят с CRLF, а проверки ищут разметку построчно
 const src = Object.fromEntries(PAGES.map((f) => [f, readFileSync(path.join(root, f), 'utf8').replace(/\r\n/g, '\n')]));
 const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-// меню: шапка первого экрана, липкая шапка, меню телефона — четыре пункта, текущая страница — aria-current="page";
+// меню: шапка первого экрана, липкая шапка, меню телефона с отдельной ссылкой на «Разгрузить команду», текущая страница — aria-current="page";
 // подвал: один footer.foot, разметка совпадает (без aria-current, адресов RU / EN и «/» в начале адресов у 404)
 {
   const bad = [];
@@ -806,8 +806,16 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
       const body = body0.replace(/<div class="sm-pop"[\s\S]*?class="sm-all">[^<]*<\/a><\/div>/, '').replace(/<div class="menu-sv">[\s\S]*?<\/div>/, '');
       const as = [...body.matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)];
       const got = as.map((m) => m[1]).join(','), names = as.map((m) => m[3]).join(','), cur = as.findIndex((m) => /aria-current="page"/.test(m[2]));
-      if (got !== [...MENU[f], ...(blogInMenu?['/blog/']:[])].join(',') || names !== ('Что делаем,Работы,Готовые решения,Как работаем'+(blogInMenu?',Блог':''))) bad.push(`${f} ${kind}: ${names} → ${got}`);
-      if (cur !== (f in CUR ? CUR[f] : -1)) bad.push(`${f} ${kind}: текущий пункт ${cur}`);
+      const expected = [...MENU[f], ...(blogInMenu ? ['/blog/'] : [])];
+      const labels = ['Что делаем','Работы','Готовые решения','Как работаем', ...(blogInMenu ? ['Блог'] : [])];
+      let active = f in CUR ? CUR[f] : -1;
+      if (kind === 'menu-nav') {
+        expected.splice(1, 0, f === '404.html' ? '/calculator' : 'calculator');
+        labels.splice(1, 0, 'Разгрузить команду');
+        if (active > 0) active++;
+      }
+      if (got !== expected.join(',') || names !== labels.join(',')) bad.push(`${f} ${kind}: ${names} → ${got}`);
+      if (cur !== active) bad.push(`${f} ${kind}: текущий пункт ${cur}`);
     }
     for (const w of ['flow-lock', 'Поток', 'Сетевой сервис', 'data-hidden-section="integrations"']) if (src[f].includes(w)) bad.push(`${f}: «${w}»`);
   }
@@ -818,11 +826,12 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
   const sid = idsOf('services.html');
   // foot() убирает начальный слеш у всех ссылок, включая /blog/.
   fl.forEach((h) => {
+    if (h === 'calculator' && existsSync(path.join(root, 'calculator.html'))) return;
     if (h === 'blog/' && blogInMenu && existsSync(path.join(root, 'blog/index.html'))) return;
     const [p0, id] = h.split('#'), pg = p0 + '.html';
     if (!PAGES.includes(pg) || (id && !(pg === 'services.html' ? sid : idsOf(pg)).has(id))) bad.push(`подвал: ссылка ${h} ведёт в никуда`);
   });
-  if (fl.join(',') !== 'services,cases,automations,process,'+(blogInMenu?'blog/,':'')+'services#faq,sites,apps,servers,care,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
+  if (fl.join(',') !== 'services,cases,automations,process,'+(blogInMenu?'blog/,':'')+'calculator,services#faq,sites,apps,servers,care,bitrix24,ai' || !/t\.me\/dragonborne0/.test(f0)) bad.push(`подвал: разделы ${fl.join(', ')}`);
   // меню на 1024–1280 — одна строка и не наезжает на логотип и кнопки (RU и EN)
   for (const f of ['index.html', 'cases.html', 'process.html']) for (const lang of ['', '?lang=en']) for (const w of [1024, 1199, 1200, 1280]) {
     const page = await browser.newPage({ viewport: { width: w, height: 800 } });
@@ -838,7 +847,7 @@ const idsOf = (f) => new Set([...src[f].matchAll(/\sid="([^"]+)"/g)].map((m) => 
     await page.close();
   }
   if (bad.length) fail('меню и подвал: ' + bad.join('; '));
-  else console.log('  ✓ меню: четыре пункта в трёх местах каждой страницы, адреса по ТЗ, текущая — aria-current; с 1200 px в одну строку без переносов внутри пунктов (ниже — кнопка меню); подвал одинаковый на всех страницах, ссылки на существующие якоря; «Потока» и скрытых «Интеграций» нет');
+  else console.log('  ✓ меню: две шапки и отдельный пункт «Разгрузить команду» в мобильном меню, адреса по ТЗ, текущая — aria-current; с 1200 px в одну строку без переносов внутри пунктов (ниже — кнопка меню); подвал одинаковый на всех страницах, ссылки на существующие якоря; «Потока» и скрытых «Интеграций» нет');
 }
 
 // услуги: без кейсов, схем и «Стоимость: после созвона»; ссылки «Кейсы: …» и «Готовые шаблоны»; длина
@@ -2417,8 +2426,8 @@ console.log('\nстраницы услуг: /sites, /bitrix24, /ai');
   else console.log('  ✓ title и description двенадцати страниц по ТЗ (= og:*); /sites, /bitrix24, /ai, /apps, /servers, /care — Service, BreadcrumbList, FAQPage = вопросы страницы, вопросы не повторяются; крошки, canonical, hreflang; ссылки из услуг, главной, подвала и панелей кейсов');
 }
 
-// Панель услуг в меню (TASK-nav): у «Что делаем» — шеврон и панель [data-sm] (две колонки, семь услуг с ценами, «Все услуги и
-// цены →»), в меню телефона — список .menu-sv из тех же семи ссылок. Разметка одинаковая на всех страницах (кроме aria-current и
+// Панель услуг в меню (TASK-nav): у «Что делаем» — шеврон и панель [data-sm] (две колонки, восемь услуг с ценами, «Разгрузить команду», «Все услуги и
+// цены →»), в меню телефона — список .menu-sv из тех же восьми ссылок. Разметка одинаковая на всех страницах (кроме aria-current и
 // «/» у 404). В браузере на 1440, обе шапки: наведение (120 мс открыть, 200 мс закрыть, мостик до панели), шеврон, клик мимо, Enter /
 // Esc (фокус на шеврон), Tab за пределы; 390 и 320 — список в две колонки, 15 px, текущая страница отмечена; ссылки — 200, в EN — /en/
 console.log('\nпанель услуг в меню');
@@ -2428,7 +2437,7 @@ console.log('\nпанель услуг в меню');
   const sm = (f) => [...src[f].matchAll(/<div class="nav-sv" data-sm>[\s\S]*?class="sm-all">[^<]*<\/a><\/div><\/div>/g)].map((m) => norm(m[0]).replace(/ id="sm-[ht]"| aria-controls="sm-[ht]"/g, ''));
   const ml = (f) => (src[f].match(/<div class="menu-sv">[\s\S]*?<\/div>/) || [''])[0];
   const s0 = sm('index.html')[0], m0 = norm(ml('index.html'));
-  const want = 'sites,sites#redesign,apps,servers,care,bitrix24,automation,ai,services';
+  const want = 'sites,sites#redesign,apps,servers,care,bitrix24,automation,ai,calculator,services';
   if (!s0 || [...s0.matchAll(/<a href="([^"]+)"/g)].slice(1).map((m) => m[1]).join(',') !== want) bad.push('панель: ссылки ' + s0);
   for (const f of PAGES) {
     const a = sm(f);
@@ -2457,7 +2466,9 @@ console.log('\nпанель услуг в меню');
     await page.focus(hdr + ' .nav-ch'); await page.keyboard.press('Enter'); await page.waitForTimeout(80); const k1 = await st(pid);
     await page.keyboard.press('Escape'); await page.waitForTimeout(80); const k2 = await st(pid);
     if (!k1.open || k2.open || !k2.ch) bad.push(`${hdr}: Enter / Esc ${JSON.stringify([k1, k2])}`);
-    await page.keyboard.press('Enter'); await page.waitForTimeout(60); for (let i = 0; i < 10; i++) await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter'); await page.waitForTimeout(60);
+    const links = await page.locator('#' + pid + ' a').count();
+    for (let i = 0; i <= links; i++) await page.keyboard.press('Tab');
     await page.waitForTimeout(60); if ((await st(pid)).open) bad.push(`${hdr}: Tab за пределы — панель открыта`);
   }
   await page.close();
@@ -2478,7 +2489,7 @@ console.log('\nпанель услуг в меню');
   }
   await lp.close();
   if (bad.length) fail('панель услуг: ' + bad.join('; '));
-  else console.log('  ✓ «Что делаем» — шеврон и панель (7 услуг, «Все услуги и цены»), одинаковая на всех страницах, data-pt-skip; наведение 120 / 200 мс и мостик, шеврон, клик мимо, Enter / Esc → фокус на шеврон, Tab за пределы — в обеих шапках на 1440; меню 390 / 320 — список в две колонки, 15 px, текущая отмечена; ссылки — 200, в EN — /en/');
+  else console.log('  ✓ «Что делаем» — шеврон и панель (8 услуг, «Разгрузить команду», «Все услуги и цены»), одинаковая на всех страницах, data-pt-skip; наведение 120 / 200 мс и мостик, шеврон, клик мимо, Enter / Esc → фокус на шеврон, Tab за пределы — в обеих шапках на 1440; меню 390 / 320 — список в две колонки, 15 px, текущая отмечена; ссылки — 200, в EN — /en/');
 }
 
 // Почта и IndexNow (TASK-mail-indexnow): hello@privatechouse.ru в политике (адрес оператора); файл ключа IndexNow — один в корне,
