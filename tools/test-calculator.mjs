@@ -156,7 +156,36 @@ for (const type of [chromium,webkit]) {
       assert.equal(await page.locator('h1').count(),1);
       if(lang) assert.doesNotMatch(await page.locator('main').innerText(),/[а-яё]/i);
     }
+    // The main suite disables motion. Verify the real transition and instant copy separately.
+    for (const [width,lang,target] of [[1440,'','#calc-total'],[390,'en/','#calc-preview']]) {
+      await page.setViewportSize({width,height:900});
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.goto(origin+'/'+lang+'calculator');
+      await page.locator('#calc-qty').waitFor({state:'visible'});
+      await page.evaluate(()=>document.fonts.ready);
+      await page.waitForFunction(()=>!matchMedia('(prefers-reduced-motion: reduce)').matches);
+      assert.equal(await page.locator('.calc-spark').count(),0);
+      const state=await page.evaluate(()=>{
+        const input=document.querySelector('#calc-qty');
+        input.value='28';
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+        document.querySelector('.calc-copy').click();
+        const canvas=document.querySelector('.calc-spark');
+        return [canvas?.closest('#calc-total,#calc-preview')?.id,canvas?.getAttribute('aria-hidden'),
+          canvas && getComputedStyle(canvas).pointerEvents,window.clip];
+      });
+      assert.deepEqual(state.slice(0,3),[target.slice(1),'true','none']);
+      assert.match(state[3].replace(/[,\s]/g,''),/28000₽/);
+      await page.locator('.calc-spark').waitFor({state:'detached'});
+      await page.locator('#calc-qty').press('ArrowRight');
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.locator('.calc-spark').waitFor({state:'detached'});
+      await set('qty',30);
+      assert.equal(await page.locator('.calc-spark').count(),0);
+      assert.equal(await page.locator('#calc-total').evaluate(n=>getComputedStyle(n.firstElementChild).opacity),'1');
+      assert.equal((await page.locator('#calc-total').innerText()).replace(/[,\s]/g,''),'30000₽');
+    }
     assert.deepEqual(errors,[]);
-    console.log(type.name(),'math, reset, invalid, keyboard, copy, consent, YM/GA4, language switch and 22 entry paths passed');
+    console.log(type.name(),'math, reset, invalid, keyboard, copy, consent, YM/GA4, language switch, 22 entry paths and motion passed');
   } finally { await b.close(); }
 }

@@ -112,18 +112,176 @@
     paint();
     return div;
   }
+  // Paint only the visible figure. The real text stays current for copying and screen readers.
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const total = $('#calc-total'), preview = $('#calc-preview');
+  const compact = el('span','calc-figure');
+  let frame, finishInput, lastEdit = -Infinity, layer, ink;
+  const stopMotion = () => {
+    cancelAnimationFrame(frame);
+    clearTimeout(finishInput);
+    if (layer) layer.remove();
+    if (ink) ink.style.opacity = '';
+    layer = ink = null;
+  };
+  window.addEventListener('resize',stopMotion);
+  document.addEventListener('visibilitychange',stopMotion);
+  motion.addEventListener('change',stopMotion);
+
+  function visibleFigure() {
+    for (const target of [total,compact]) {
+      const box = target.getBoundingClientRect();
+      if (box.width && box.bottom > 0 && box.top < innerHeight) return target;
+    }
+  }
+
+  // Rasterise the actual Manrope glyphs, including localised separators and the rouble sign.
+  function glyphs(value, style, width, height, scale) {
+    const mask = el('canvas');
+    mask.width = width*scale;
+    mask.height = height*scale;
+    const c = mask.getContext('2d',{willReadFrequently:true});
+    c.scale(scale,scale);
+    c.font = style.font;
+    if ('letterSpacing' in c) c.letterSpacing = style.spacing;
+    else if (parseFloat(style.spacing)) {
+      c.translate(width/2,0);
+      c.scale(style.width/c.measureText(value).width,1);
+      c.translate(-width/2,0);
+    }
+    c.textAlign = 'center';
+    const metrics = c.measureText(value);
+    const baseline = (metrics.fontBoundingBoxAscent-metrics.fontBoundingBoxDescent)/2;
+    if (!Number.isFinite(baseline)) c.textBaseline = 'middle';
+    c.fillStyle = style.color;
+    c.fillText(value,width/2,height/2+Math.floor(baseline || 0));
+    const pixels = c.getImageData(0,0,mask.width,mask.height).data;
+    const points = [];
+    // Sample in columns, so neighbouring strokes flow together rather than crossing at random.
+    for (let x=0;x<mask.width;x+=scale) {
+      for (let y=0;y<mask.height;y+=scale) {
+        if (pixels[4*(y*mask.width+x)+3]>80) points.push([x/scale,y/scale]);
+      }
+    }
+    return {mask,points};
+  }
+  function lettering(target) {
+    const s = getComputedStyle(target);
+    return {font:s.fontWeight+' '+s.fontSize+' '+s.fontFamily, spacing:s.letterSpacing,
+      color:s.color, width:target.offsetWidth, height:target.offsetHeight};
+  }
+  function assemble(target, previous, before) {
+    if (!target || motion.matches || document.hidden) return;
+    try {
+      const after = lettering(target);
+      const small = target === compact;
+      const scale = 2, pad = small ? 6 : 22;
+      const width = Math.max(before.width,after.width)+pad*2;
+      const height = Math.max(before.height,after.height)+pad*2;
+      const next = glyphs(target.textContent,after,width,height,scale);
+      const old = previous ? glyphs(previous,before,width,height,scale) : next;
+      if (!old.points.length || !next.points.length) return;
+      layer = el('canvas','calc-spark');
+      layer.setAttribute('aria-hidden','true');
+      layer.width = width*scale;
+      layer.height = height*scale;
+      layer.style.width = width+'px';
+      layer.style.height = height+'px';
+      const ctx = layer.getContext('2d');
+      ctx.scale(scale,scale);
+      const colors = ['#8ed8f8','#7fa8ff','#b7a6f2','#9fe5d1'];
+      const glow = ctx.createRadialGradient(0,0,0,0,0,5);
+      glow.addColorStop(0,'#acf4ffb0');
+      glow.addColorStop(1,'#60baff00');
+      const count = Math.min(small ? 150 : 640,Math.max(old.points.length,next.points.length));
+      const pick = (points,i) => points[Math.floor(i*points.length/count)];
+      const dots = Array.from({length:count},(_,i)=>{
+        const [x,y] = pick(old.points,i), [u,v] = pick(next.points,i);
+        const angle = Math.random()*Math.PI*2;
+        const r = pad*(.12+.78*Math.random());
+        const band = i/count;
+        return {x,y,u,v,dx:r*Math.cos(angle)*.76,dy:r*Math.sin(angle),
+          lag:.34*band+.08*Math.random(),size:(small ? .6 : 1)*(.36+.62*Math.random()),
+          color:i%3===0 ? '#e5faff' : colors[Math.floor(4*band)]};
+      });
+      const clamp = n => Math.min(1,Math.max(0,n));
+      ink = target.firstElementChild;
+      target.append(layer);
+      const start = performance.now();
+      function draw(now) {
+        const t = (now-start)/(small ? 440 : 660);
+        if (t>=1) { stopMotion(); return; }
+        ctx.clearRect(0,0,width,height);
+        const reveal = clamp((t-.63)/.32);
+        ink.style.opacity = previous ? reveal : .65+.35*reveal;
+        if (previous && t<.24) {
+          ctx.globalAlpha = 1-t/.24;
+          ctx.drawImage(old.mask,0,0,width,height);
+        }
+        const alpha = (.25+.75*clamp(t/.13))*(1-reveal);
+        ctx.globalAlpha = alpha;
+        for (const dot of dots) {
+          const p = clamp((t-dot.lag)/.51);
+          const f = p*p*(3-2*p), arc = Math.sin(Math.PI*p);
+          const x = dot.x+(dot.u-dot.x)*f+arc*dot.dx;
+          const y = dot.y+(dot.v-dot.y)*f+arc*(dot.dy*.76-pad*.27*Math.sin(6*f+dot.lag*14));
+          if (!small && arc>.05 && dot.size>.89) {
+            ctx.translate(x,y);
+            ctx.globalAlpha = alpha*arc;
+            ctx.fillStyle = glow;
+            ctx.fillRect(-5,-5,10,10);
+            ctx.translate(-x,-y);
+            ctx.globalAlpha = alpha;
+          }
+          ctx.fillStyle = dot.color;
+          ctx.beginPath();
+          ctx.arc(x,y,dot.size,0,Math.PI*2);
+          ctx.fill();
+        }
+        frame = requestAnimationFrame(draw);
+      }
+      draw(start);
+    } catch { stopMotion(); } // Canvas may be disabled. Keep the native result visible.
+  }
+  function displayFigure(figure, unit, label) {
+    const previous = total.textContent;
+    const changed = figure!==previous;
+    const animate = changed && !motion.matches && !document.hidden &&
+      /^[-\d]/.test(previous) && /^[-\d]/.test(figure);
+    const now = performance.now(), rapid = now-lastEdit<115;
+    if (changed) stopMotion();
+    const target = animate && !rapid && visibleFigure();
+    const before = target && lettering(target);
+    if (changed) {
+      total.replaceChildren(el('span','',figure));
+      total.style.fontSize = figure.length>4 ? Math.min(15,85/figure.length)+'cqw' : '';
+      compact.replaceChildren(el('span','',figure));
+      if (previous) lastEdit = now;
+    }
+    if (figure==='—' || mode==='site') preview.replaceChildren(compact,' '+unit);
+    else {
+      const monthly = el('span','calc-month');
+      monthly.append(compact,t('/мес.','/mo'));
+      preview.replaceChildren(label+' · ',monthly);
+    }
+    if (!animate) return;
+    if (rapid) {
+      // Keep the live amount readable while dragging. Only settle the final value.
+      finishInput = setTimeout(()=>{
+        const current = visibleFigure();
+        if (current) assemble(current,null,lettering(current));
+      },120);
+    } else if (target) assemble(target,previous,before);
+  }
   function dial(figure, unit, percent, share) {
     const part = Math.max(0, Math.min(100, percent));
     const a = Math.PI * part / 100;
     $('#calc-progress').setAttribute('stroke-dasharray',part+' 101');
     $('#calc-point').setAttribute('cx',180-133*Math.cos(a));
     $('#calc-point').setAttribute('cy',176-133*Math.sin(a));
-    $('#calc-total').textContent = figure;
-    $('#calc-total').style.fontSize = figure.length>4 ? Math.min(15, 85/figure.length)+'cqw' : '';
     $('#calc-unit').textContent = unit;
     const label = isWork(mode) && !hourly.has(mode) ? t('Стоимость времени','Time value') : t('Итог','Balance');
-    $('#calc-preview').textContent = figure==='—' || mode==='site' ? figure+' '+unit :
-      label+' · '+figure+t('/мес.','/mo');
+    displayFigure(figure,unit,label);
     $('#calc-share').textContent = share;
   }
   function render() {
