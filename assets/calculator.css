@@ -226,7 +226,7 @@
 }
 @media(prefers-reduced-motion:no-preference){
  .team-wave.is-active .team-pulse{animation:team-stream var(--cycle) linear var(--phase) infinite}
- .team-wave.is-active #strands{animation:team-breathe 5s ease-in-out infinite alternate;transform-origin:130px 60px}
+ .team-wave.is-active .team-strands{animation:team-breathe 5s ease-in-out infinite alternate;transform-origin:130px 60px}
 }
 @keyframes team-stream{
  0%{stroke-dashoffset:0;opacity:0}

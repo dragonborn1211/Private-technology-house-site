@@ -621,8 +621,11 @@
     }
   });
   document.addEventListener('pt:lang',show);
-  // Keep the decorative strands idle below the fold or in a background tab.
   const wave = $('.team-wave');
+  // Chromium leaves pulses inside SVG <use> static. Mirror the animated group once.
+  const mirror = wave.querySelector('.team-mirror'); // Older cached pages still use <use>.
+  if (mirror) mirror.append(wave.querySelector('.team-strands').cloneNode(true));
+  // Keep the decorative strands idle below the fold or in a background tab.
   let onscreen=false;
   function playWave() {
     wave.classList.toggle('is-active',onscreen && !document.hidden && !motion.matches);

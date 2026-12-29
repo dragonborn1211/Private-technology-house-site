@@ -519,6 +519,33 @@ for (const type of [chromium,webkit]) {
       assert.equal(await page.locator('.calc-spark').count(),0);
       assert.equal(await page.locator('#calc-total').evaluate(n=>getComputedStyle(n.firstElementChild).opacity),'1');
       await checkWork(lang?'88h':'88ч');
+
+      // Check both visible SVG groups. A reflected <use> can show stationary dots in Chromium.
+      await press('support');
+      if(lang)await press('servers');
+      const wave=page.locator('.team-wave');
+      await wave.scrollIntoViewIfNeeded();
+      const frame=()=>wave.evaluate(svg=>Array.from(svg.querySelectorAll('.team-strands'),group=>({
+        direction:Math.sign(group.getScreenCTM().a),
+        scale:getComputedStyle(group).transform,
+        dots:Array.from(group.querySelectorAll('.team-pulse'),dot=>getComputedStyle(dot).strokeDashoffset)
+      })));
+      const idle=await frame();
+      assert.deepEqual(idle.map(s=>[s.direction,s.dots.length]),[[1,5],[-1,5]]);
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.locator('.team-wave.is-active').waitFor();
+      const start=await frame();
+      await page.waitForFunction(previous=>[...document.querySelectorAll('.team-strands')]
+        .every((group,i)=>getComputedStyle(group).transform!==previous[i].scale),start);
+      const end=await frame();
+      for(const [i,side] of end.entries()){
+        assert.notEqual(side.scale,start[i].scale);
+        assert.ok(side.dots.every((offset,j)=>offset!==start[i].dots[j]));
+      }
+      assert.deepEqual(end[0].dots,end[1].dots);
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await page.locator('.team-wave.is-active').waitFor({state:'detached'});
+      assert.deepEqual(await frame(),idle);
     }
     assert.deepEqual(errors,[]);
     console.log(type.name(),'automation, integration, AI, 5 support options, 4 server tasks, drafts, reset, invalid, keyboard, copy, consent, YM/GA4, RU/EN contextual links, menu and motion passed');
