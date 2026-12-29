@@ -3,6 +3,7 @@ const terms = {
   '/': ['сайты для бизнеса, интеграции CRM, автоматизация бизнеса', 'business websites, CRM integration, business automation'],
   '/services': ['услуги разработки, стоимость сайта, автоматизация по подписке', 'development services, website pricing, automation subscriptions'],
   '/sites': ['создание сайта для бизнеса, сайт-презентация, редизайн сайта', 'business website development, company websites, website redesign'],
+  '/website-fixes': ['доработка сайта, исправление ошибок сайта, рефакторинг кода', 'website fixes, website improvements, code refactoring'],
   '/care': ['техническая поддержка сайта, техническое обслуживание сайта, сопровождение сайта', 'website support, website maintenance, website updates'],
   '/apps': ['разработка мобильных приложений для бизнеса, приложение для Android, приложение для iOS', 'business mobile app development, Android apps, iOS apps'],
   '/telegram-mini-app': ['разработка Telegram Mini App, создание мини-приложения в Telegram', 'Telegram Mini App development, Telegram ordering app'],

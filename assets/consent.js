@@ -191,11 +191,11 @@
     if (/automations?(\.html)?([#?]|$)/.test(href || '')) return 'подписка';
     if (/cases(\.html)?([#?]|$)/.test(href || '')) return 'кейс';
     // страницы услуг (TASK-seo-2): ссылка на них или кнопка на них самих — формат направления
-    var sp = /(?:^|\/)(sites|apps|servers|care|bitrix24|ai|telegram-mini-app|ai-call-analysis)(?:\.html)?([#?]|$)/.exec(href || '') || /\/(sites|apps|servers|care|automation|automations|bitrix24|ai|telegram-mini-app|ai-call-analysis)(?:\.html)?$/.exec(location.pathname);
-    if (sp) return /^(sites|apps|servers|telegram-mini-app)$/.test(sp[1]) ? 'разово' : 'подписка';
+    var sp = /(?:^|\/)(sites|apps|servers|care|bitrix24|ai|telegram-mini-app|ai-call-analysis|website-fixes)(?:\.html)?([#?]|$)/.exec(href || '') || /\/(sites|apps|servers|care|automation|automations|bitrix24|ai|telegram-mini-app|ai-call-analysis|website-fixes)(?:\.html)?$/.exec(location.pathname);
+    if (sp) return /^(sites|apps|servers|telegram-mini-app|website-fixes)$/.test(sp[1]) ? 'разово' : 'подписка';
     return 'общий';
   }
-  var SERVICE = /^(sites|apps|servers|care|automation|automations|bitrix24|ai|telegram-mini-app|ai-call-analysis)$/.test(PAGE) ? PAGE : '';
+  var SERVICE = /^(sites|apps|servers|care|automation|automations|bitrix24|ai|telegram-mini-app|ai-call-analysis|website-fixes)$/.test(PAGE) ? PAGE : '';
   function nameOf(el) {
     // карточка-ссылка — по её заголовку (иначе в имя попадали подписи рисунка и описание)
     var h = el.querySelector && el.querySelector('h2, h3, h4, .obj-h, .svc-h');
@@ -231,7 +231,7 @@
       goal('lead', q1);
       goal(channel[0], { place: place, context: context });
     } else if (el.origin === location.origin && el.pathname !== location.pathname) {
-      var target = /^\/(?:en\/)?(sites|apps|servers|care|automation|bitrix24|ai|telegram-mini-app|ai-call-analysis)(?:\.html)?$/.exec(el.pathname);
+      var target = /^\/(?:en\/)?(sites|apps|servers|care|automation|bitrix24|ai|telegram-mini-app|ai-call-analysis|website-fixes)(?:\.html)?$/.exec(el.pathname);
       if (target) goal('service_click', { target: target[1], context: context });
     }
   }

@@ -98,6 +98,7 @@ export function casePages(catalogHtml, lang) {
     const links = document.createElement('p');
     links.className = 'cp-svc';
     const offer = {
+      'vps-recovery': ['website-fixes','Доработка сайта и исправление ошибок','Website fixes and improvements'],
       'tg-crm': ['telegram-mini-app','Разработка Telegram Mini App','Telegram Mini App development'],
       'call-audit': ['ai-call-analysis','Анализ звонков с ИИ','AI call analysis']
     }[slug];

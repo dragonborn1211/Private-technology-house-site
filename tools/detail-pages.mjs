@@ -102,7 +102,8 @@ function specialtyPages(lang) {
   const prefix=lang==='en'?'/en/':'/';
   return Object.entries(specialties).map(([slug,entry])=>{
     const {parent,work}=entry, path=prefix+slug, url=SITE+path;
-    const {title,h1,description,parentLabel,sections,proof,terms,note,link,faq}=entry[lang];
+    const {title,h1,description,parentLabel,sections,proof,terms,note,link,faq,relatedLabel}=entry[lang];
+    const related=entry.related?'<a class="sv-go" href="'+prefix+entry.related+'">'+esc(relatedLabel)+'</a>':'';
     const step=([heading,text],i)=>'<section class="cp-st'+(i?' is-now':'')+'"><h2 class="cp-lab mono">'+esc(heading)+'</h2><p>'+esc(text)+'</p></section>';
     const story=items=>'<div class="cp-story">'+items.map(step).join('')+'</div>';
     const questions=faq.map(([q,a])=>'<details class="fq"><summary>'+esc(q)+'<i aria-hidden="true"></i></summary><p>'+esc(a)+'</p></details>').join('');
@@ -116,7 +117,7 @@ function specialtyPages(lang) {
         <p class="cp-svc"><a class="sv-go" href="${prefix}work/${work}">${esc(proof)}</a></p>
         <div class="case-end sv-mod glass fr">
           <section class="cp-sec"><h2 class="cp-lab">${esc(terms)}</h2><p>${esc(note)}</p></section>
-          <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>
+          <div class="cp-svc"><a class="sv-go" href="${prefix+parent}">${esc(link)}</a>${related}
             <a class="sv-go" href="#contact">${lang==='en'?'Discuss your project':'Обсудить проект'} ↓</a></div>
           <section class="cp-sec"><h2 class="cp-lab">${lang==='en'?'Questions':'Частые вопросы'}</h2>${questions}</section>
         </div>
@@ -142,7 +143,10 @@ function render(item,en,template,versions,articles) {
   d.querySelector('.reading')?.remove();
   for(const a of d.querySelectorAll('[data-lang]'))a.setAttribute('href',a.dataset.lang==='en'?alt:ru);
   for(const a of d.querySelectorAll('a[aria-current="page"]'))a.removeAttribute('aria-current');
-  for(const a of d.querySelectorAll('.nav a,.menu-nav a'))if(new URL(a.getAttribute('href'),SITE+prefix).pathname===parent)a.setAttribute('aria-current','page');
+  for(const a of d.querySelectorAll('.nav a,.menu-nav a')){
+    const target=new URL(a.getAttribute('href'),SITE+prefix);
+    if(target.pathname===parent && !target.hash)a.setAttribute('aria-current','page');
+  }
   d.documentElement.setAttribute('data-detail',item.parent?'service':work?'work':'solution');
   const hero=d.querySelector('[data-sec=hero]');
   const banner=hero.querySelector('.sv-head');

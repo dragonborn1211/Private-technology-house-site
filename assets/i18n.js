@@ -94,6 +94,8 @@
     "Сайт уже есть, но выглядит устаревшим или не приносит заявок. Обновляем дизайн и подачу. Согласуем, какие адреса сохраняем и куда ведут старые ссылки.": "If your website looks dated or fails to attract enquiries, we can refresh the design and content. We agree on which URLs to keep and where old links should lead.",
     "Соберём такой же под вашу компанию": "We can build one for your business",
     "Заявки и заказы из приложения сразу попадают в Битрикс24 и Telegram.": "Enquiries and orders from the app go straight to Bitrix24 and Telegram.",
+    "Доработка сайта без редизайна →": "Website fixes without a redesign →",
+    "Как оценить разовую доработку сайта →": "Getting an estimate for a one-off fix →",
     "Как устроено бронирование в Antares →": "Booking at Antares →",
     "Проверка заявок с сайта →": "Check website enquiries →",
     "Если посетители не доходят до заявки, сначала проверяем путь от входа до формы. Для нового сайта согласуем страницы и смету, а перед запуском проверим отправку с телефона и компьютера.": "If visitors leave before enquiring, we first trace the path to the form. For a new website we agree on pages and cost, then test submissions on mobile and desktop before launch.",
@@ -1664,7 +1666,7 @@
   // (file://, проверки) — всегда null: там язык, как раньше, — ?lang=en и перевод на месте
   function pageOf(u) {
     if (location.protocol === 'file:' || u.origin !== location.origin || /^\/(?:en\/)?blog(?:\/|$)/.test(u.pathname)) return null;
-    var deep = /^\/(en\/)?((?:work|solutions)\/[a-z0-9-]+|telegram-mini-app|ai-call-analysis)(?:\.html)?$/.exec(u.pathname);
+    var deep = /^\/(en\/)?((?:work|solutions)\/[a-z0-9-]+|telegram-mini-app|ai-call-analysis|website-fixes)(?:\.html)?$/.exec(u.pathname);
     if (deep) return {name:deep[2],base:'/',en:!!deep[1]};
     var seg = u.pathname.replace(/\.html$/, '').split('/'), last = seg.pop(), en = seg[seg.length - 1] === 'en';
     if (en) seg.pop();

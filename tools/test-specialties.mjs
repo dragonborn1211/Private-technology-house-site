@@ -43,7 +43,11 @@ for (const type of [chromium, webkit]) {
           await page.goto(origin+url);
           await page.evaluate(()=>document.fonts.ready);
           assert.equal(await page.locator('h1').innerText(),item[lang].h1);
+          assert.equal(await page.locator('.nav a[aria-current="page"][href*="#"],.menu-nav a[aria-current="page"][href*="#"]').count(),0);
           assert.equal(await page.locator('main .cp-svc a[href="'+proof+'"]').count(),1);
+          if (item.related) {
+            assert.equal(await page.locator('main .cp-svc a[href="'+prefix+item.related+'"]').count(),1);
+          }
           assert.equal(await page.locator('main a[href="#contact"]').count(),1);
           assert.equal(await page.locator('#contact').count(),1);
           assert.equal(await page.locator('main details').count(),item[lang].faq.length);

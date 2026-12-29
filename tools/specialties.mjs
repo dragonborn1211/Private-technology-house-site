@@ -1,5 +1,52 @@
 // Distinct purchase decisions within existing services. Quotes stay on the parent pages.
 export const specialties = {
+  'website-fixes': {
+    parent: 'sites', work: 'vps-recovery', related: 'care',
+    ru: {
+      parentLabel: 'Сайты',
+      title: 'Доработка сайта и исправление ошибок — оценка стоимости | PTH',
+      h1: 'Доработка сайта и исправление ошибок',
+      description: 'Форма сообщает об отправке, а менеджер не видит заявку? Проверим, где теряются данные, согласуем стоимость правки и покажем, как проверить результат.',
+      sections: [
+        ['С чего начать', 'Пришлите ссылку на страницу и опишите, что вы сделали, чего ожидали и что увидели. Если ошибка возникает только на телефоне, укажите модель и браузер. На снимке экрана закройте имена и контакты клиентов.'],
+        ['Где искать ошибку', 'Например, после отправки формы на экране появляется «Спасибо». Сначала смотрим, сохранил ли сайт заявку. Если она уже есть в CRM, а менеджер о ней не знает, проверяем назначение ответственного и уведомление.'],
+        ['Когда нужен рефакторинг', 'При рефакторинге меняют устройство кода, сохраняя привычную работу сайта. Например, три формы проверяют номер телефона. Если в одной ошибка, сначала её исправляют. Затем общую проверку можно вынести в одно место. Тогда при смене формата номера не придётся править каждую форму отдельно.'],
+        ['Как проверить результат', 'Повторите исходные действия с тестовыми данными. Для формы сверьте телефон и выбранную услугу с записью в CRM. Убедитесь, что заявка одна и ответственный получил уведомление. Если меняли общее правило, проверьте и остальные формы.']
+      ],
+      proof: 'Как проверяли путь заявки после восстановления серверов →',
+      terms: 'Сколько стоит доработка сайта',
+      note: 'Цена зависит от причины ошибки, числа затронутых страниц и связанных сервисов. До начала работ согласуем, что исправляем, как проверяем результат, стоимость и срок. Если у вас уже есть подписка PTH, сначала уточним, входит ли правка в неё.',
+      link: 'Создание и редизайн сайтов →',
+      relatedLabel: 'Поддержка сайта по подписке →',
+      faq: [
+        ['Можно ли заказать одну правку без редизайна?', 'Да. Если нужно починить форму или кнопку, можно сохранить внешний вид сайта. Пришлите пример сбоя. По нему уточним, можем ли взяться за задачу и какие доступы потребуются. Пароли в первом сообщении не нужны.'],
+        ['Поможет ли рефакторинг ускорить сайт?', 'Не всегда. Сначала замеряют загрузку страницы и выясняют, на что уходит время. Если задержку вызывает большая фотография, стоит начать с неё. После правки сравните загрузку той же страницы на том же устройстве при одинаковой скорости сети.'],
+        ['В чём разница между доработкой и поддержкой?', 'У доработки есть конкретный результат, например заявка снова доходит до менеджера. Для регулярных обновлений, резервных копий и наблюдения за работой сайта подойдёт сопровождение.']
+      ]
+    },
+    en: {
+      parentLabel: 'Websites',
+      title: 'Website fixes and improvements — scope and pricing | PTH',
+      h1: 'Website fixes and improvements',
+      description: 'Your form says the message was sent, but sales never saw it. We trace the enquiry, agree on the cost of the fix and show you how to test it.',
+      sections: [
+        ['What to send us', 'Share the page URL and describe what you did, what you expected and what happened. If the issue only occurs on a phone, include the model and browser. Hide customer names and contact details in screenshots.'],
+        ['Finding the fault', 'Say a visitor sees a thank-you message after submitting a form. First we check whether the website saved the enquiry. If it reached the CRM but the sales rep missed it, we check who was assigned the enquiry and whether the alert went out.'],
+        ['When to refactor', 'Refactoring changes the structure of the code while keeping the site’s behaviour intact. Say three forms validate phone numbers differently. First we agree on the correct rule and fix any errors. We can then move the repeated checks into one shared function so future changes happen in one place.'],
+        ['Testing the fix', 'Repeat the original steps with test data. Check that the phone number and requested service match the CRM record, that only one enquiry was created and that the right person received the alert. If the rule is shared, test the other forms too.']
+      ],
+      proof: 'How we tested enquiries after restoring the servers →',
+      terms: 'How much does a website fix cost?',
+      note: 'The price depends on the cause, the pages affected and the services involved. Before work starts, we agree on the scope, acceptance checks, cost and timing. If you have a PTH support plan, we first check whether it covers the change.',
+      link: 'Website development and redesign →',
+      relatedLabel: 'Ongoing website support →',
+      faq: [
+        ['Can I request a single fix without a redesign?', 'Yes. A broken button or form can often be fixed without changing the design. Send an example so we can confirm whether we can help and what access we would need. Leave passwords out of your first message.'],
+        ['Will refactoring make my site faster?', 'It depends. Measure the page load first to see where the time goes. If a large photo causes the delay, start there. After the change, compare the same page on the same device at the same connection speed.'],
+        ['How is a fix different from ongoing support?', 'A fix has a specific outcome, such as getting enquiries through to sales again. A support plan covers recurring work such as updates, backups and monitoring.']
+      ]
+    }
+  },
   'telegram-mini-app': {
     parent: 'apps', work: 'tg-crm',
     ru: {

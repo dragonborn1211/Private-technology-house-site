@@ -169,6 +169,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://privatechouse.ru/care"/>
   </url>
   <url>
+    <loc>https://privatechouse.ru/website-fixes</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://privatechouse.ru/website-fixes"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://privatechouse.ru/en/website-fixes"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://privatechouse.ru/website-fixes"/>
+  </url>
+  <url>
+    <loc>https://privatechouse.ru/en/website-fixes</loc>
+    <lastmod>2026-12-29</lastmod>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://privatechouse.ru/website-fixes"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://privatechouse.ru/en/website-fixes"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://privatechouse.ru/website-fixes"/>
+  </url>
+  <url>
     <loc>https://privatechouse.ru/telegram-mini-app</loc>
     <lastmod>2026-12-29</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://privatechouse.ru/telegram-mini-app"/>
