@@ -16,7 +16,7 @@
   const months = n => num(n) + t(' мес.',' mo');
   const scenarios = {
     automation: ['automation','Сколько стоит рутина?','What does routine work cost?', ['qty','time','salary'], ['coverage','days','dayLength','fee']],
-    integration: ['bitrix24','Сколько стоит ручной ввод?','What does data entry cost?', ['moves','minutes','salary'], ['share','days','dayLength','fee']],
+    integration: ['bitrix24','Сколько стоит ручной ввод?','What does data entry cost?', ['moves','minutes','salary'], ['transferShare','days','dayLength','fee']],
     site: ['sites','Когда окупится сайт?','When will the site pay off?', ['orders','margin','build'], ['ads','hosting','period']],
     support: ['care','Чего стоит простой?','What does downtime cost?', ['lost','margin','support'], ['reduction','period']]
   };
@@ -31,7 +31,7 @@
     days: ['Рабочих дней в месяц','Workdays per month',22,1,31,1],
     dayLength: ['Часов в рабочем дне','Hours per workday',8,1,24,0.5],
     coverage: ['Ожидаемая экономия времени','Estimated time saved',80,0,100,1,'%'],
-    share: ['Ожидаемая экономия времени','Estimated time saved',90,0,100,1,'%'],
+    transferShare: ['Ожидаемая экономия времени','Estimated time saved',90,0,100,1,'%'],
     fee: ['Подписка в месяц','Monthly subscription',5000,0,100000,1,'₽'],
     setup: ['Разовые затраты','Setup costs',0,0,1000000,1,'₽'],
     period: ['Период оценки','Estimate period',12,1,60,1,'мес.','mo'],
@@ -182,7 +182,7 @@
     } else {
       const byHour = hourly.has(mode);
       const time = (v.qty ?? v.moves)*(v.time ?? v.minutes)*v.days/60;
-      const percent = v.coverage ?? v.share;
+      const percent = v.coverage ?? v.transferShare;
       const saved = time*percent/100;
       const rate = byHour ? v.rate : v.salary/(v.days*v.dayLength);
       const value = saved*rate, net = Math.round((value-v.fee)*100)/100;

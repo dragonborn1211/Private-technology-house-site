@@ -89,6 +89,15 @@ for (const type of [chromium,webkit]) {
     await slider.focus();
     await slider.press('ArrowRight');
     assert.equal(await text('#calc-total'),'9450₽');
+    assert.equal(await page.locator('#calc-share').count(),1);
+    assert.equal(await text('#calc-share'),'90%времени');
+    await page.locator('.calc-more summary').click();
+    await set('transferShare',50);
+    assert.equal(await text('#calc-total'),'5250₽');
+    assert.equal(await text('#calc-share'),'50%времени');
+    await press('site');
+    await press('integration');
+    assert.equal(await text('#calc-share'),'50%времени');
     await press('support');
     assert.equal(await text('#calc-total'),'2000₽');
     await set('lost',2);
@@ -123,6 +132,8 @@ for (const type of [chromium,webkit]) {
     await page.waitForFunction(()=>document.documentElement.lang==='en');
     assert.equal(await page.locator('#calc-total').innerText(),'9,000 ₽');
     assert.match(await text('#calc-question'),/Whatdoes/);
+    await press('integration');
+    assert.equal(await text('#calc-share'),'50%oftime');
     await press('site');
     assert.match(await page.locator('#calc-service').getAttribute('href'),/\/en\/sites$/);
     for(const lang of ['','en/']) for (const [path,mode] of Object.entries(paths)){
