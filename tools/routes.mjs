@@ -8,7 +8,7 @@ import { solutions } from './solutions.mjs';
 export const root = fileURLToPath(new URL('../', import.meta.url));
 import { fileOf } from './public-url.mjs';
 export { SITE, fileOf } from './public-url.mjs';
-export const PAGES = ['index','services','cases','automations','automation','process','sites','bitrix24','ai','apps','servers','care'];
+export const PAGES = ['index','services','cases','automations','automation','process','sites','bitrix24','ai','apps','servers','care','calculator'];
 export const ruPath = name => '/' + (name === 'index' ? '' : name);
 export const enPath = name => '/en' + ruPath(name);
 export function caseIds(dir = root) {

@@ -1431,3 +1431,18 @@ html.ck-open .menu-in{padding-bottom:180px}
   .cp-faq-wrap .cp-sheet,.cp-faq-wrap .cp-body{width:auto;position:static;transform:none;overflow:visible}
   .cp-faq-wrap :is(.cp-scrim,.cp-bar,.cp-nx){display:none}
 }
+
+/* Заголовки услуг и переходы к расчёту */
+.sv-voice{line-height:1.07;text-wrap:balance}
+.sv-voice .sv-label{display:block;margin-bottom:18px}
+.sv-voice .it{display:block;white-space:normal}
+.calc-entry{align-self:flex-start;max-width:100%}
+.pt .calc-entry a.sv-go{color:#8ed8f8;line-height:1.45;gap:10px}
+.pt .calc-entry a.sv-go svg{width:20px;height:20px;flex:none;stroke-width:1.5}
+.pt .calc-entry a.sv-go:hover{color:#eef3f6}
+@media(max-width:760px){
+  .sv-voice{font-size:min(40px,10.15vw)}
+  .sv-voice.sv-automation{font-size:min(40px,9vw)}
+  .sv-voice .it{text-wrap:balance}
+  .pt .calc-entry a.sv-go{white-space:normal}
+}
