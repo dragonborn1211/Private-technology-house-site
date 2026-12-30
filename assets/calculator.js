@@ -38,17 +38,17 @@
     checkMinutes: ['Сколько минут в неделю уходит на проверку сервера и резервное копирование вручную?','How many minutes a week do you spend checking the server and running backups?',30,0,600,1],
     calls: ['Звонков для разбора в день','Calls to review per day',5,0,200,1],
     listen: ['Минут на разбор одного звонка','Minutes to review a call',10,0,120,1],
-    review: ['Минут на проверку отчёта ИИ','Minutes to check the AI report',3,0,120,1],
+    review: ['Минут на проверку одного отчёта ИИ','Minutes to check one AI report',3,0,120,1],
     qty: ['Операций в день','Tasks per day',10,0,200,1],
     time: ['Минут на операцию','Minutes per task',10,0,60,0.5],
     moves: ['Переносов в день','Transfers per day',20,0,300,1],
-    minutes: ['Минут на перенос','Minutes per transfer',4,0,45,0.5],
+    minutes: ['Минут на один перенос','Minutes per transfer',4,0,45,0.5],
     salary: ['Оклад в месяц (необязательно)','Monthly salary (optional)',0,0,500000,1,'₽'],
     rate: ['Оплата за час (необязательно)','Hourly rate (optional)',0,0,10000,1,'₽'],
     days: ['Рабочих дней в месяц','Workdays per month',22,1,31,1],
     dayLength: ['Часов в рабочем дне','Hours per workday',8,1,24,0.5],
     coverage: ['Ожидаемая экономия времени','Estimated time saved',80,0,100,1,'%'],
-    transferShare: ['Доля переносов без ручного ввода','Transfers to automate',90,0,100,1,'%'],
+    transferShare: ['Доля переносов без ручного ввода','Share of transfers without manual entry',90,0,100,1,'%'],
   };
   const app = $('[data-calc]');
   const extra = $('.calc-more');
@@ -96,6 +96,10 @@
     input.value = inputValue();
     input.title = t('Диапазон ','Range ') + num(min) + '–' + num(max) + t(', шаг ', ', step ') + num(step);
     input.inputMode = step < 1 ? 'decimal' : 'numeric';
+    // Firefox parses a number in the page language, even with a comma keyboard.
+    if(step<1 && en() && (1.5).toLocaleString(navigator.language).includes(',')){
+      input.lang=navigator.language;
+    }
     input.autocomplete = 'off';
     function paint() {
       slider.value = model[mode][key];
@@ -111,8 +115,14 @@
       paint();
       if (render() && changed) emit('use',key==='checkMinutes' ? {serverTime:true} : undefined);
     }
-    input.addEventListener('input',edit);
-    slider.addEventListener('input',edit);
+    for (const control of [input,slider]) {
+      control.addEventListener('input',edit);
+      // Some controls commit with change alone. Skip the duplicate after input.
+      control.addEventListener('change',event=>{
+        const n=control.value==='' ? empty : control.valueAsNumber;
+        if(control.validity.valid && n!==model[mode][key])edit(event);
+      });
+    }
     input.addEventListener('keydown', e => { if (e.key==='Enter') input.blur(); });
     input.addEventListener('blur', () => {
       if (input.validity.valid) return;
@@ -125,6 +135,12 @@
     row.append(title,box);
     div.append(row);
     div.append(slider);
+    if (key==='review' || key==='transferShare') {
+      const result=el('output','calc-hint');
+      result.id='calc-breakdown';
+      result.htmlFor.add(...(key==='review' ? ['calc-calls','calc-review'] : ['calc-moves','calc-minutes','calc-transferShare']),'calc-days');
+      div.append(result);
+    }
     paint();
     return div;
   }
@@ -260,13 +276,14 @@
       ink = target.firstElementChild;
       target.append(layer);
       const start = performance.now();
+      const showPrevious = previous && mode!=='ai' && mode!=='integration';
       function draw(now) {
         const t = (now-start)/(small ? 440 : 660);
         if (t>=1) { stopMotion(); return; }
         ctx.clearRect(0,0,width,height);
         const reveal = clamp((t-.63)/.32);
-        ink.style.opacity = previous ? reveal : .65+.35*reveal;
-        if (previous && t<.24) {
+        ink.style.opacity = showPrevious ? reveal : .65+.35*reveal;
+        if (showPrevious && t<.24) {
           ctx.globalAlpha = 1-t/.24;
           ctx.drawImage(old.mask,0,0,width,height);
         }
@@ -480,6 +497,8 @@
   function render() {
     const v = model[mode], rows = [];
     const metrics = $('#calc-metrics');
+    const breakdown = $('#calc-breakdown');
+    if (breakdown) breakdown.textContent='';
     metrics.replaceChildren();
     summary = '';
     const invalid=!!app.querySelector('input:invalid');
@@ -488,6 +507,7 @@
       $('#calc-care').hidden=invalid;
     }
     if (invalid) {
+      if(mode==='ai')$('#calc-caption').textContent=t('Разбор звонков','Call review');
       if(!isWork(mode))$('#calc-privacy').textContent='';
       dial('—',t('Проверьте ввод','Check input'),0,'');
       const bad = app.querySelector('input:invalid');
@@ -514,27 +534,53 @@
       const count=transfer?Math.floor(tasks*v.transferShare/100):0;
       const after=ai?tasks*v.review:transfer?(tasks-count)*v.minutes:before*(100-v.coverage)/100;
       const saved=ai?Math.max(0,before-after):transfer?count*v.minutes:before*v.coverage/100;
+      const overrun=ai?Math.max(0,after-before):0;
       const percent=before?Math.round(saved*100/before):0;
-      const share=transfer?(tasks?Math.round(count*100/tasks):0):percent;
-      dial(transfer?num(count):duration(saved),transfer?t('переносов в месяц','transfers a month'):t('в месяц','per month'),share,share+'%'+t(transfer?' переносов':' времени',transfer?' of transfers':' of time'));
+      const share=transfer?v.transferShare:percent;
+      let scale=share+'%'+t(transfer?' переносов':' времени',transfer?' of transfers':' of time');
       if(transfer){
-        row(t('Вручную сейчас','Manual transfers now'),num(tasks));
+        // The slider specifies a target. Only complete transfers free up time.
+        if(!tasks || Math.round(count*100/tasks)!==share)scale=t('Выбрано ','Selected ')+share+'%';
+        const sign=Number.isInteger(saved)?' = ':' ≈ ';
+        breakdown.replaceChildren(
+          t('Переносы за месяц · ','Monthly transfers · ')+num(tasks)+' × '+share+'% → '+num(count),
+          el('br'),
+          t('Время · ','Time · ')+num(count)+' × '+num(v.minutes)+t(' мин',' min')+sign+duration(saved)
+        );
+      }else if(ai){
+        breakdown.textContent=t('Проверка за месяц · ','Monthly review · ')+num(tasks)+' × '+num(v.review)+t(' мин = ',' min = ')+duration(after);
+        $('#calc-caption').textContent=overrun?t('Потребуется дополнительно','Extra time needed'):t('Может освободиться','Potential time saved');
+        if(overrun)scale=t('Нет экономии','No savings');
+      }
+      dial(duration(overrun||saved),t('в месяц','per month'),share,scale);
+      if(overrun)preview.replaceChildren(t('Дополнительно · ','Extra · '),compact,t(' в месяц',' per month'));
+      if(transfer){
+        row(t('Всего переносов за месяц','Total transfers per month'),num(tasks));
+        row(t('Без ручного ввода','Automated transfers'),num(count));
         row(t('Останется вручную','Remaining manual transfers'),num(tasks-count));
-        row(t('Освободится за месяц','Time freed per month'),duration(saved));
         note=t('Рабочих дней в примере — '+days+'. Заявки с сайта попадают в CRM. Менеджер проверяет исключения и связывается с клиентами.','Over '+days+' workdays. Website enquiries go straight to the CRM. The team reviews exceptions and contacts customers.');
+        if(tasks*share%100)note=t('Считаем только целые переносы. ','Only whole transfers count. ')+note;
       }else{
         row(t('Вручную за месяц','Manual work per month'),duration(before));
         row(ai?t('Проверка отчётов ИИ','Checking AI reports'):t('После автоматизации','After automation'),duration(saved>=1 && after>=1 ? Math.round(before)-Math.round(saved) : after));
-        row(t('Освободится за день','Time freed per day'),duration(saved/days));
+        if(overrun)row(t('Дополнительно за день','Extra time per day'),duration(overrun/days));
+        else row(t('Освободится за день','Time freed per day'),duration(saved/days));
         note=t('Рабочих дней в примере — '+days+'. ','Based on '+days+' workdays. ')+(ai
           ?t('ИИ готовит разбор по вашим критериям. Сотрудник сверяет выводы с записью и принимает решение.','AI prepares a review using your criteria. A person checks the recording and makes the final decision.')
           :t('Например, система сама собирает отчёт. Сотруднику остаётся проверить цифры и обсудить их с командой.','For example, the system compiles a report. Your team checks the numbers and discusses the findings.'));
       }
-      if(!saved)note=t('В этом примере время не высвобождается. ','This example saves no time. ')+note;
-      const rate=ai?0:hourly.has(mode)?v.rate:v.salary/(days*v.dayLength);
-      if(rate){
-        row(t('Стоимость этого времени','Value of this time'),rub(Math.round(saved/60*rate)));
-        if(!hourly.has(mode))note+=t(' При фиксированном окладе зарплата не меняется.',' A fixed salary stays the same.');
+      if(overrun)note=t('Проверка отчёта занимает на '+duration(v.review-v.listen)+' больше, чем ручной разбор одного звонка. ','Checking each AI report takes '+duration(v.review-v.listen)+' longer than reviewing the call manually. ')+note;
+      else if(!saved)note=t('В этом примере время не высвобождается. ','This example saves no time. ')+note;
+      const byHour=hourly.has(mode);
+      const pay=ai?0:byHour?v.rate:v.salary;
+      if(pay){
+        // A 0.5 min step and a 1% share give 200 exact units per minute.
+        // Divide only once so half-rouble values round consistently.
+        const units=Math.round(saved*200);
+        const paidHours=byHour?1:days*v.dayLength;
+        const value=Math.round(units*pay/(200*60*paidHours));
+        row(t('Стоимость этого времени','Value of this time'),rub(value));
+        if(!byHour)note+=t(' При фиксированном окладе зарплата не меняется.',' A fixed salary stays the same.');
       }
     }
     $('#calc-note').textContent=note;
@@ -570,7 +616,7 @@
     $('#calc-privacy').textContent=t('Это пример. Поставьте свои значения, они останутся в браузере.','These are examples. Your own figures stay in your browser.');
     contact.firstChild.textContent=(work||mode==='servers'?t('Обсудить задачу','Discuss this task'):t('Узнать стоимость сопровождения','Get a support quote'))+' ';
     if(work){
-      $('#calc-caption').textContent=mode==='integration'?t('Можно передать системе','Transfers to automate'):t('Может освободиться','Potential time saved');
+      $('#calc-caption').textContent=t('Может освободиться','Potential time saved');
       $('#calc-extra-title').textContent=mode==='ai'?t('Рабочий график','Work schedule'):t('Рабочий график и оплата','Work schedule and pay');
       $('#calc-fields').replaceChildren(...basic.map(field));
       setDraft({automation:t('Хочу обсудить автоматизацию рутинных задач.','I would like to automate routine tasks.'),integration:t('Хочу обсудить передачу данных между системами.','I would like to connect our systems.'),ai:t('Хочу обсудить разбор звонков с помощью ИИ.','I would like to discuss AI call reviews.')}[mode]);
@@ -611,13 +657,16 @@
     status(isWork(mode) ? t('Пример восстановлен','Example restored') : t('Выбор сброшен','Selection reset'));
   });
   $('.calc-copy').addEventListener('click',async()=>{
-    if (!summary) return;
+    const copied=summary;
+    if (!copied) return;
     try {
-      await navigator.clipboard.writeText(summary);
+      await navigator.clipboard.writeText(copied);
+      // The visitor can switch tasks while clipboard permission is pending.
+      if (summary!==copied) return;
       status(t('Расчёт скопирован','Estimate copied'));
       emit('copy');
     } catch {
-      status(t('Нет доступа к буферу обмена','Clipboard unavailable'));
+      if (summary===copied) status(t('Нет доступа к буферу обмена','Clipboard unavailable'));
     }
   });
   document.addEventListener('pt:lang',show);
