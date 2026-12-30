@@ -128,7 +128,7 @@
   </url>
   <url>
     <loc>https://privatechouse.ru/apps</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://privatechouse.ru/apps"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://privatechouse.ru/en/apps"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://privatechouse.ru/apps"/>
@@ -282,7 +282,7 @@
   </url>
   <url>
     <loc>https://privatechouse.ru/work/tg-crm</loc>
-    <lastmod>2026-12-29</lastmod>
+    <lastmod>2026-12-30</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://privatechouse.ru/work/tg-crm"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://privatechouse.ru/en/work/tg-crm"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://privatechouse.ru/work/tg-crm"/>
@@ -496,7 +496,11 @@
   </url>
   <url>
     <loc>https://privatechouse.ru/blog/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
+  </url>
+  <url>
+    <loc>https://privatechouse.ru/blog/mini-app</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://privatechouse.ru/blog/automation</loc>
